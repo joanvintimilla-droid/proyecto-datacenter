@@ -20,22 +20,14 @@
   <div class="menu-inner-shadow"></div>
   <ul class="menu-inner py-5">
     <li
-      class="menu-item {% if request.path == '/interfaz-clave' %} active {% endif %}"
-    >
-      <a href="/interfaz-clave" class="menu-link">
-        <i class="menu-icon bi bi-person-fill-lock"></i>
-        <div data-i18n="Tables">Generar Clave</div>
-      </a>
-    </li>
-    <li
       class="menu-item {% if request.path == '/reporte-accesos' %} active{%endif%}"
     >
       <a href="/reporte-accesos" class="menu-link">
         <i class="menu-icon bi bi-file-lock-fill"></i>
-        <div data-i18n="Tables">Reporte Accesos</div>
+        <div data-i18n="Tables">Auditoría</div>
       </a>
     </li>
-    {% if dataLogin.rol == 1 %}
+    {% if dataLogin.rol == 'admin' %}
     <li
       class="menu-item {% if request.path == '/lista-de-areas' %} active{% endif %}"
     >
@@ -44,7 +36,7 @@
         <div data-i18n="Boxicons">Lista de Áreas</div>
       </a>
     </li>
-    {%endif%} {% if dataLogin.rol == 1 %}
+    {%endif%} {% if dataLogin.rol == 'admin' %}
     <li
       class="menu-item {% if request.path == '/lista-de-usuarios' %} active {% endif %}"
     >
@@ -55,9 +47,9 @@
     </li>
     {%endif%}
     <li
-      class="menu-item {% if request.path == '/mi-perfil/{{dataLogin.id}}'%} active {% endif %}"
+      class="menu-item {% if request.path == url_for('perfil', id=dataLogin.id) %} active {% endif %}"
     >
-      <a href="/mi-perfil/{{dataLogin.id}}" class="menu-link">
+      <a href="{{ url_for('perfil', id=dataLogin.id) }}" class="menu-link">
         <i class="menu-icon bi bi-person-fill-gear"></i>
         <div data-i18n="Tables">Mi Perfil</div>
       </a>

@@ -12,7 +12,7 @@
     </h2>
 
     <p class="btn btn-success" style="margin-left: 10px;">
-      <a href="./register-user">
+      <a href="{{ url_for('cpanelRegisterUser') }}">
         <span style="color: white;">Nuevo Usuario</span>
       </a>
     </p>
@@ -21,7 +21,7 @@
       <table class="table table-hover">
         <thead>
           <tr style="background-color: #ddd">
-            <th>Cédula</th>
+            <th>Correo electrónico</th>
             <th>Nombre</th>
             <th>Área</th>
             <th>Rol</th>
@@ -31,22 +31,10 @@
         <tbody>
           {% for usuario in resp_usuariosBD %}
           <tr>
-            <td>{{ usuario.cedula}}</td>
+            <td>{{ usuario.email }}</td>
             <td>{{ usuario.nombre_usuario}} {{usuario.apellido_usuario}}</td> 
-            <td>
-              {%for area in areas%}
-              {%if area.id_area == usuario.id_area%}
-              {{area.nombre_area}}
-              {%endif%}
-              {%endfor%}
-            </td>
-            <td>
-              {% for rol in roles%}
-              {% if rol.id_rol == usuario.id_rol%}
-              {{ rol.nombre_rol}}
-              {%endif%}
-              {%endfor%}
-            </td>
+            <td>{{ usuario.nombre_area or 'Sin área' }}</td>
+            <td>{{ 'Administrador' if usuario.rol == 'admin' else 'Usuario' }}</td>
             <td>
               <a
                   href="/mi-perfil/{{usuario.id_usuario}}"

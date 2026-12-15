@@ -1,161 +1,360 @@
-
-from app import app
-from flask import render_template, request, flash, redirect, url_for, session
+from flask import flash, redirect, render_template, request, session, url_for
 from mysql.connector import Error as MySQLError
 
-# Importando mi conexión a BD
+from app import app
 from conexion.conexionBD import connectionBD
+from controllers.funciones_home import lista_areasBD, lista_rolesBD
+from controllers.funciones_login import (
+    dataLoginSesion,
+    existeAdministrador,
+    info_perfil_session,
+    procesar_update_perfil,
+    recibeInsertRegisterUser,
+    verificarPassword,
+)
 
-# Para encriptar contraseña generate_password_hash
-from werkzeug.security import check_password_hash
 
-# Importando controllers para el modulo de login
-from controllers.funciones_login import *
-from controllers.funciones_home import *
 PATH_URL_LOGIN = "/public/login"
 
 
-@app.route('/', methods=['GET'])
+def _record_event(cursor, user_id, event_type, description):
+    cursor.execute(
+        """
+        INSERT INTO registros
+            (id_usuario, tipo_evento, tabla_afectada, descripcion, ip_address)
+        VALUES (%s, %s, 'usuarios', %s, %s)
+        """,
+        (user_id, event_type, description, request.remote_addr),
+    )
+
+
+def _start_session(account):
+    session.clear()
+    session["conectado"] = True
+    session["id"] = account["id_usuario"]
+    session["name"] = f"{account['nombre']} {account['apellido']}"
+    session["email"] = account["email"]
+    session["rol"] = account["rol"]
+
+
+def _render_login():
+    try:
+        initial_setup = not existeAdministrador()
+    except MySQLError as error:
+        app.logger.error("No se pudo consultar la configuración inicial: %s", error)
+        initial_setup = False
+    return render_template(
+        f"{PATH_URL_LOGIN}/base_login.html",
+        initial_setup=initial_setup,
+    )
+
+
+@app.route("/", methods=["GET"])
 def inicio():
-    if 'conectado' in session:
-        return render_template('public/base_cpanel.html', dataLogin=dataLoginSesion())
-    else:
-        return render_template(f'{PATH_URL_LOGIN}/base_login.html')
+    if session.get("conectado"):
+        return render_template(
+            "public/base_cpanel.html", dataLogin=dataLoginSesion()
+        )
+    return _render_login()
 
 
-@app.route('/mi-perfil/<string:id>', methods=['GET'])
+@app.route("/mi-perfil/<int:id>", methods=["GET"])
 def perfil(id):
-    if 'conectado' in session:
-        
-        return render_template(f'public/perfil/perfil.html', info_perfil_session=info_perfil_session(id), dataLogin=dataLoginSesion(), areas=lista_areasBD(), roles=lista_rolesBD())
-    else:
-        return redirect(url_for('inicio'))
+    if not session.get("conectado"):
+        return redirect(url_for("inicio"))
+    if session.get("rol") != "admin" and str(session.get("id")) != str(id):
+        flash("No tienes permiso para ver este perfil.", "error")
+        return redirect(url_for("inicio"))
+
+    profile = info_perfil_session(id)
+    if not profile:
+        flash("No se encontró el usuario.", "error")
+        return redirect(url_for("inicio"))
+    return render_template(
+        "public/perfil/perfil.html",
+        info_perfil_session=profile,
+        dataLogin=dataLoginSesion(),
+        areas=lista_areasBD(),
+        roles=lista_rolesBD(),
+    )
 
 
-# Crear cuenta de usuario
-@app.route('/register-user', methods=['GET'])
+@app.route("/register-user", methods=["GET"])
 def cpanelRegisterUser():
-        return render_template(f'{PATH_URL_LOGIN}/auth_register.html',dataLogin = dataLoginSesion(),areas=lista_areasBD(), roles=lista_rolesBD())
+    try:
+        bootstrap = not existeAdministrador()
+    except MySQLError as error:
+        app.logger.error("No se pudo consultar la base de datos: %s", error)
+        flash("No se pudo conectar a la base de datos.", "error")
+        return redirect(url_for("inicio"))
+
+    if not bootstrap and (
+        not session.get("conectado") or session.get("rol") != "admin"
+    ):
+        flash("Solo un administrador puede registrar usuarios.", "error")
+        return redirect(url_for("inicio"))
+
+    return render_template(
+        f"{PATH_URL_LOGIN}/auth_register.html",
+        dataLogin=dataLoginSesion() if session.get("conectado") else None,
+        areas=lista_areasBD(),
+        roles=lista_rolesBD(),
+        is_bootstrap=bootstrap,
+    )
 
 
-# Recuperar cuenta de usuario
-@app.route('/recovery-password', methods=['GET'])
+@app.route("/recovery-password", methods=["GET"])
 def cpanelRecoveryPassUser():
-    if 'conectado' in session:
-        return redirect(url_for('inicio'))
-    else:
-        return render_template(f'{PATH_URL_LOGIN}/auth_forgot_password.html')
+    if session.get("conectado"):
+        return redirect(url_for("inicio"))
+    return render_template(f"{PATH_URL_LOGIN}/auth_forgot_password.html")
 
 
-# Crear cuenta de usuario
-@app.route('/saved-register', methods=['POST'])
+@app.route("/saved-register", methods=["POST"])
 def cpanelRegisterUserBD():
-    if request.method == 'POST' and 'cedula' in request.form and 'pass_user' in request.form:
-        cedula = request.form['cedula']
-        name = request.form['name']
-        surname = request.form['surname']
-        id_area = request.form['selectArea']
-        id_rol = request.form['selectRol']
-        pass_user = request.form['pass_user']
+    try:
+        bootstrap = not existeAdministrador()
+        if not bootstrap and (
+            not session.get("conectado") or session.get("rol") != "admin"
+        ):
+            flash("Solo un administrador puede registrar usuarios.", "error")
+            return redirect(url_for("inicio"))
 
-        resultData = recibeInsertRegisterUser(
-            cedula, name, surname, id_area,id_rol,pass_user)
-        if (resultData != 0):
-            flash('la cuenta fue creada correctamente.', 'success')
-            return redirect(url_for('inicio'))
-        else:
-            return redirect(url_for('inicio'))
-    else:
-        flash('el método HTTP es incorrecto', 'error')
-        return redirect(url_for('inicio'))
+        role = "admin" if bootstrap else request.form.get("selectRol", "usuario")
+        result = recibeInsertRegisterUser(
+            request.form.get("email", "").strip().lower(),
+            request.form.get("name", "").strip(),
+            request.form.get("surname", "").strip(),
+            request.form.get("selectArea"),
+            role,
+            request.form.get("pass_user", ""),
+            bootstrap=bootstrap,
+        )
+        if not result:
+            flash(
+                "Verifica los datos: el correo podría existir o la configuración inicial ya se completó.",
+                "error",
+            )
+            return redirect(url_for("cpanelRegisterUser"))
+
+        flash(
+            "Administrador inicial creado; ya puedes iniciar sesión."
+            if bootstrap
+            else "La cuenta fue creada correctamente.",
+            "success",
+        )
+        return redirect(url_for("inicio" if bootstrap else "usuarios"))
+    except MySQLError as error:
+        app.logger.error("No se pudo crear el usuario: %s", error)
+        flash("No se pudo crear la cuenta. Revisa los datos e inténtalo otra vez.", "error")
+        return redirect(url_for("cpanelRegisterUser"))
 
 
-# Actualizar datos de mi perfil
-@app.route("/actualizar-datos-perfil/<int:id>", methods=['POST'])
+@app.route("/actualizar-datos-perfil/<int:id>", methods=["POST"])
 def actualizarPerfil(id):
-    if request.method == 'POST':
-        if 'conectado' in session:
-            respuesta = procesar_update_perfil(request.form,id)
-            if respuesta == 1:
-                flash('Los datos fuerón actualizados correctamente.', 'success')
-                return redirect(url_for('inicio'))
-            elif respuesta == 0:
-                flash(
-                    'La contraseña actual esta incorrecta, por favor verifique.', 'error')
-                return redirect(url_for('perfil',id=id))
-            elif respuesta == 2:
-                flash('Ambas claves deben se igual, por favor verifique.', 'error')
-                return redirect(url_for('perfil',id=id))
-            elif respuesta == 3:
-                flash('La Clave actual es obligatoria.', 'error')
-                return redirect(url_for('perfil',id=id))
-            else: 
-                flash('Clave actual incorrecta', 'error')
-                return redirect(url_for('perfil',id=id))
-        else:
-            flash('primero debes iniciar sesión.', 'error')
-            return redirect(url_for('inicio'))
+    if not session.get("conectado"):
+        flash("Primero debes iniciar sesión.", "error")
+        return redirect(url_for("inicio"))
+
+    respuesta = procesar_update_perfil(request.form, id)
+    if respuesta == 1:
+        if str(session.get("id")) == str(id):
+            profile = info_perfil_session(id)[0]
+            session["name"] = f"{profile['nombre']} {profile['apellido']}"
+            session["email"] = profile["email"]
+            session["rol"] = profile["rol"]
+        flash("Los datos fueron actualizados correctamente.", "success")
+        return redirect(url_for("perfil", id=id))
+    if respuesta == 0:
+        flash("La contraseña actual es incorrecta o el usuario no existe.", "error")
+    elif respuesta == 2:
+        flash("Las nuevas contraseñas no coinciden.", "error")
+    elif respuesta == 4:
+        flash("Ingresa tu contraseña actual para cambiarla.", "error")
+    elif respuesta == "forbidden":
+        flash("No tienes permiso para actualizar este perfil.", "error")
     else:
-        flash('primero debes iniciar sesión.', 'error')
-        return redirect(url_for('inicio'))
+        flash("Revisa los datos del perfil.", "error")
+    return redirect(url_for("perfil", id=id))
 
 
-# Validar sesión
-@app.route('/login', methods=['GET', 'POST'])
+@app.route("/login", methods=["GET", "POST"])
 def loginCliente():
-    if 'conectado' in session:
-        return redirect(url_for('inicio'))
-    else:
-        if request.method == 'POST' and 'cedula' in request.form and 'pass_user' in request.form:
+    if session.get("conectado"):
+        return redirect(url_for("inicio"))
+    if request.method == "GET":
+        return _render_login()
 
-            cedula = str(request.form['cedula'])
-            pass_user = str(request.form['pass_user'])
-            try:
-                conexion_MySQLdb = connectionBD()
-            except MySQLError as error:
-                app.logger.error("No se pudo conectar con MySQL: %s", error)
-                flash('No se pudo conectar a la base de datos. Verifica que MySQL esté iniciado.', 'error')
-                return render_template(f'{PATH_URL_LOGIN}/base_login.html')
+    email = request.form.get("email", "").strip().lower()
+    password = request.form.get("pass_user", "")
+    if not email or not password:
+        flash("Ingresa tu correo y contraseña.", "error")
+        return _render_login()
 
-            cursor = conexion_MySQLdb.cursor(dictionary=True)
-            cursor.execute(
-                "SELECT * FROM usuarios WHERE cedula = %s", [cedula])
-            account = cursor.fetchone()
+    try:
+        with connectionBD() as connection:
+            with connection.cursor(dictionary=True) as cursor:
+                cursor.execute(
+                    """
+                    SELECT id_usuario, nombre, apellido, email, password_hash,
+                           rol, activo
+                    FROM usuarios
+                    WHERE email = %s
+                    LIMIT 1
+                    """,
+                    (email,),
+                )
+                account = cursor.fetchone()
+                valid_password = bool(
+                    account
+                    and account["activo"]
+                    and verificarPassword(account["password_hash"], password)
+                )
 
-            if account:
-                if check_password_hash(account['password'], pass_user):
-                    # Crear datos de sesión, para poder acceder a estos datos en otras rutas
-                    session['conectado'] = True
-                    session['id'] = account['id_usuario']
-                    session['name'] = account['nombre_usuario']
-                    session['cedula'] = account['cedula']
-                    session['rol'] = account['id_rol']
+                if not valid_password:
+                    _record_event(
+                        cursor,
+                        account["id_usuario"] if account else None,
+                        "login_fallido",
+                        "Correo o contraseña incorrectos",
+                    )
+                    connection.commit()
+                    flash("Correo o contraseña incorrectos.", "error")
+                    return _render_login()
 
-                    flash('la sesión fue correcta.', 'success')
-                    return redirect(url_for('inicio'))
-                else:
-                    # La cuenta no existe o el nombre de usuario/contraseña es incorrecto
-                    flash('datos incorrectos por favor revise.', 'error')
-                    return render_template(f'{PATH_URL_LOGIN}/base_login.html')
-            else:
-                flash('el usuario no existe, por favor verifique.', 'error')
-                return render_template(f'{PATH_URL_LOGIN}/base_login.html')
-        else:
-            flash('primero debes iniciar sesión.', 'error')
-            return render_template(f'{PATH_URL_LOGIN}/base_login.html')
+                if account["rol"] == "usuario":
+                    if not app.config["OTP_LOCAL_TEST"]:
+                        flash(
+                            "El envío de códigos OTP no está configurado. "
+                            "Activa OTP_LOCAL_TEST solo para pruebas locales.",
+                            "error",
+                        )
+                        return _render_login()
+
+                    cursor.callproc(
+                        "sp_generar_codigo", (account["id_usuario"],)
+                    )
+                    test_code = None
+                    for result in cursor.stored_results():
+                        row = result.fetchone()
+                        if row:
+                            test_code = row.get("codigo")
+                    if not test_code:
+                        raise RuntimeError(
+                            "sp_generar_codigo no devolvió el código creado."
+                        )
+                    connection.commit()
+
+                    session.clear()
+                    session["otp_pending_user_id"] = account["id_usuario"]
+                    session["otp_test_code"] = test_code
+                    return redirect(url_for("verificarCodigo"))
+
+                if account["rol"] != "admin":
+                    _record_event(
+                        cursor,
+                        account["id_usuario"],
+                        "login_fallido",
+                        "Rol de usuario no reconocido",
+                    )
+                    connection.commit()
+                    flash("La cuenta no tiene un rol válido.", "error")
+                    return _render_login()
+
+                _record_event(
+                    cursor,
+                    account["id_usuario"],
+                    "login_exitoso",
+                    "Ingreso de administrador",
+                )
+                connection.commit()
+                _start_session(account)
+                return redirect(url_for("inicio"))
+    except (MySQLError, RuntimeError) as error:
+        app.logger.error("No se pudo completar el inicio de sesión: %s", error)
+        flash("No se pudo completar el inicio de sesión. Revisa la conexión y vuelve a intentar.", "error")
+        return _render_login()
 
 
-@app.route('/closed-session',  methods=['GET'])
+@app.route("/verify-code", methods=["GET", "POST"])
+def verificarCodigo():
+    user_id = session.get("otp_pending_user_id")
+    if not user_id:
+        return redirect(url_for("inicio"))
+    if not app.config["OTP_LOCAL_TEST"]:
+        session.clear()
+        flash("La verificación OTP local está desactivada.", "error")
+        return redirect(url_for("inicio"))
+    if request.method == "GET":
+        return render_template(
+            f"{PATH_URL_LOGIN}/auth_otp.html",
+            test_code=session.get("otp_test_code"),
+        )
+
+    code = request.form.get("code", "")
+    if len(code) != 6 or not code.isdigit():
+        flash("El código debe tener exactamente 6 dígitos.", "error")
+        return render_template(
+            f"{PATH_URL_LOGIN}/auth_otp.html",
+            test_code=session.get("otp_test_code"),
+        )
+
+    try:
+        with connectionBD() as connection:
+            with connection.cursor(dictionary=True) as cursor:
+                cursor.execute(
+                    """
+                    SELECT id_usuario, nombre, apellido, email, rol, activo
+                    FROM usuarios
+                    WHERE id_usuario = %s
+                    """,
+                    (user_id,),
+                )
+                account = cursor.fetchone()
+                if not account or not account["activo"]:
+                    session.clear()
+                    flash("La cuenta no está activa.", "error")
+                    return redirect(url_for("inicio"))
+
+                result = cursor.callproc(
+                    "sp_validar_codigo",
+                    (user_id, code, request.remote_addr or "", 0),
+                )
+                if int(result[3]) == 1:
+                    connection.commit()
+                    _start_session(account)
+                    return redirect(url_for("inicio"))
+
+                connection.commit()
+                flash("El código es incorrecto, ya se usó o expiró.", "error")
+                return render_template(
+                    f"{PATH_URL_LOGIN}/auth_otp.html",
+                    test_code=session.get("otp_test_code"),
+                )
+    except MySQLError as error:
+        app.logger.error("No se pudo validar el código OTP: %s", error)
+        flash("No se pudo validar el código. Inténtalo otra vez.", "error")
+        return render_template(
+            f"{PATH_URL_LOGIN}/auth_otp.html",
+            test_code=session.get("otp_test_code"),
+        )
+
+
+@app.route("/closed-session", methods=["GET"])
 def cerraSesion():
-    if request.method == 'GET':
-        if 'conectado' in session:
-            # Eliminar datos de sesión, esto cerrará la sesión del usuario
-            session.pop('conectado', None)
-            session.pop('id', None)
-            session.pop('name_surname', None)
-            session.pop('email', None)
-            flash('tu sesión fue cerrada correctamente.', 'success')
-            return redirect(url_for('inicio'))
-        else:
-            flash('recuerde debe iniciar sesión.', 'error')
-            return render_template(f'{PATH_URL_LOGIN}/base_login.html')
+    if session.get("conectado"):
+        try:
+            with connectionBD() as connection:
+                with connection.cursor() as cursor:
+                    _record_event(
+                        cursor,
+                        session["id"],
+                        "logout",
+                        "Cierre de sesión",
+                    )
+                    connection.commit()
+        except MySQLError as error:
+            app.logger.error("No se pudo registrar el cierre de sesión: %s", error)
+        session.clear()
+        flash("Tu sesión fue cerrada correctamente.", "success")
+    return redirect(url_for("inicio"))

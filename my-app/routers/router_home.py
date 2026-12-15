@@ -1,101 +1,146 @@
-from controllers.funciones_login import *
+from flask import flash, redirect, render_template, request, session, url_for
+from mysql.connector import IntegrityError, Error as MySQLError
+
 from app import app
-from flask import render_template, request, flash, redirect, url_for, session,  jsonify
-from mysql.connector.errors import Error
+from controllers.funciones_home import (
+    actualizarArea,
+    dataReportes,
+    eliminarArea,
+    eliminarUsuario,
+    generarReporteExcel,
+    guardarArea,
+    lastAccessBD,
+    lista_areasBD,
+    lista_usuariosBD,
+)
+from controllers.funciones_login import dataLoginSesion
 
 
-# Importando cenexión a BD
-from controllers.funciones_home import *
+def _is_admin():
+    return session.get("conectado") and session.get("rol") == "admin"
 
-@app.route('/lista-de-areas', methods=['GET'])
+
+@app.route("/lista-de-areas", methods=["GET"])
 def lista_areas():
-    if 'conectado' in session:
-        return render_template('public/usuarios/lista_areas.html', areas=lista_areasBD(), dataLogin=dataLoginSesion())
-    else:
-        flash('primero debes iniciar sesión.', 'error')
-        return redirect(url_for('inicio'))
+    if not _is_admin():
+        flash("Solo un administrador puede gestionar las áreas.", "error")
+        return redirect(url_for("inicio"))
+    return render_template(
+        "public/usuarios/lista_areas.html",
+        areas=lista_areasBD(),
+        dataLogin=dataLoginSesion(),
+    )
 
-@app.route("/lista-de-usuarios", methods=['GET'])
+
+@app.route("/lista-de-usuarios", methods=["GET"])
 def usuarios():
-    if 'conectado' in session:
-        return render_template('public/usuarios/lista_usuarios.html',  resp_usuariosBD=lista_usuariosBD(), dataLogin=dataLoginSesion(), areas=lista_areasBD(), roles = lista_rolesBD())
-    else:
-        return redirect(url_for('inicioCpanel'))
+    if not _is_admin():
+        flash("Solo un administrador puede gestionar los usuarios.", "error")
+        return redirect(url_for("inicio"))
+    return render_template(
+        "public/usuarios/lista_usuarios.html",
+        resp_usuariosBD=lista_usuariosBD(),
+        dataLogin=dataLoginSesion(),
+    )
 
-#Ruta especificada para eliminar un usuario
-@app.route('/borrar-usuario/<string:id>', methods=['GET'])
+
+@app.route("/borrar-usuario/<int:id>", methods=["GET"])
 def borrarUsuario(id):
-    resp = eliminarUsuario(id)
-    if resp:
-        flash('El Usuario fue eliminado correctamente', 'success')
-        return redirect(url_for('usuarios'))
-    
-    
-@app.route('/borrar-area/<string:id_area>/', methods=['GET'])
+    if not _is_admin():
+        flash("Solo un administrador puede eliminar usuarios.", "error")
+        return redirect(url_for("inicio"))
+    if id == session.get("id"):
+        flash("No puedes eliminar tu propia cuenta.", "error")
+        return redirect(url_for("usuarios"))
+
+    try:
+        if eliminarUsuario(id):
+            flash("El usuario fue eliminado correctamente.", "success")
+        else:
+            flash("No se encontró el usuario.", "error")
+    except MySQLError as error:
+        app.logger.error("No se pudo eliminar el usuario: %s", error)
+        flash("No se pudo eliminar el usuario.", "error")
+    return redirect(url_for("usuarios"))
+
+
+@app.route("/borrar-area/<int:id_area>", methods=["GET"])
 def borrarArea(id_area):
-    resp = eliminarArea(id_area)
-    if resp:
-        flash('El Empleado fue eliminado correctamente', 'success')
-        return redirect(url_for('lista_areas'))
-    else:
-        flash('Hay usuarios que pertenecen a esta área', 'error')
-        return redirect(url_for('lista_areas'))
+    if not _is_admin():
+        flash("Solo un administrador puede eliminar áreas.", "error")
+        return redirect(url_for("inicio"))
+    try:
+        if eliminarArea(id_area):
+            flash("El área fue eliminada correctamente.", "success")
+        else:
+            flash("No se encontró el área.", "error")
+    except MySQLError as error:
+        app.logger.error("No se pudo eliminar el área: %s", error)
+        flash("No se pudo eliminar el área.", "error")
+    return redirect(url_for("lista_areas"))
 
 
-@app.route("/descargar-informe-accesos/", methods=['GET'])
+@app.route("/descargar-informe-accesos", methods=["GET"])
 def reporteBD():
-    if 'conectado' in session:
-        return generarReporteExcel()
-    else:
-        flash('primero debes iniciar sesión.', 'error')
-        return redirect(url_for('inicio'))
-    
-@app.route("/reporte-accesos", methods=['GET'])
+    if not session.get("conectado"):
+        flash("Primero debes iniciar sesión.", "error")
+        return redirect(url_for("inicio"))
+    return generarReporteExcel()
+
+
+@app.route("/reporte-accesos", methods=["GET"])
 def reporteAccesos():
-    if 'conectado' in session:
-        userData = dataLoginSesion()
-        return render_template('public/perfil/reportes.html',  reportes=dataReportes(),lastAccess=lastAccessBD(userData.get('cedula')), dataLogin=dataLoginSesion())
+    if not session.get("conectado"):
+        flash("Primero debes iniciar sesión.", "error")
+        return redirect(url_for("inicio"))
+    return render_template(
+        "public/perfil/reportes.html",
+        reportes=dataReportes(),
+        lastAccess=lastAccessBD(session["id"]),
+        dataLogin=dataLoginSesion(),
+    )
 
-@app.route("/interfaz-clave", methods=['GET','POST'])
-def claves():
-    return render_template('public/usuarios/generar_clave.html', dataLogin=dataLoginSesion())
-    
-@app.route('/generar-y-guardar-clave/<string:id>', methods=['GET','POST'])
-def generar_clave(id):
-    print(id)
-    clave_generada = crearClave()  # Llama a la función para generar la clave
-    guardarClaveAuditoria(clave_generada,id)
-    return clave_generada
-#CREAR AREA
-@app.route('/crear-area', methods=['GET','POST'])
+
+@app.route("/crear-area", methods=["POST"])
 def crearArea():
-    if request.method == 'POST':
-        area_name = request.form['nombre_area']  # Asumiendo que 'nombre_area' es el nombre del campo en el formulario
-        resultado_insert = guardarArea(area_name)
-        if resultado_insert:
-            # Éxito al guardar el área
-            flash('El Area fue creada correctamente', 'success')
-            return redirect(url_for('lista_areas'))
-            
-        else:
-            # Manejar error al guardar el área
-            return "Hubo un error al guardar el área."
-    return render_template('public/usuarios/lista_areas')
+    if not _is_admin():
+        flash("Solo un administrador puede crear áreas.", "error")
+        return redirect(url_for("inicio"))
 
-##ACTUALIZAR AREA
-@app.route('/actualizar-area', methods=['POST'])
+    area_name = request.form.get("nombre_area", "").strip()
+    if not area_name:
+        flash("El nombre del área es obligatorio.", "error")
+        return redirect(url_for("lista_areas"))
+    try:
+        guardarArea(area_name)
+        flash("El área fue creada correctamente.", "success")
+    except IntegrityError:
+        flash("Ya existe un área con ese nombre.", "error")
+    except MySQLError as error:
+        app.logger.error("No se pudo crear el área: %s", error)
+        flash("No se pudo crear el área.", "error")
+    return redirect(url_for("lista_areas"))
+
+
+@app.route("/actualizar-area", methods=["POST"])
 def updateArea():
-    if request.method == 'POST':
-        nombre_area = request.form['nombre_area']  # Asumiendo que 'nuevo_nombre' es el nombre del campo en el formulario
-        id_area = request.form['id_area']
-        resultado_update = actualizarArea(id_area, nombre_area)
-        if resultado_update:
-           # Éxito al actualizar el área
-            flash('El actualizar fue creada correctamente', 'success')
-            return redirect(url_for('lista_areas'))
-        else:
-            # Manejar error al actualizar el área
-            return "Hubo un error al actualizar el área."
+    if not _is_admin():
+        flash("Solo un administrador puede actualizar áreas.", "error")
+        return redirect(url_for("inicio"))
 
-    return redirect(url_for('lista_areas'))
-    
+    area_name = request.form.get("nombre_area", "").strip()
+    area_id = request.form.get("id_area", "")
+    if not area_name or not area_id.isdigit():
+        flash("Revisa los datos del área.", "error")
+        return redirect(url_for("lista_areas"))
+    try:
+        if actualizarArea(area_id, area_name):
+            flash("El área fue actualizada correctamente.", "success")
+        else:
+            flash("No se encontró el área.", "error")
+    except IntegrityError:
+        flash("Ya existe un área con ese nombre.", "error")
+    except MySQLError as error:
+        app.logger.error("No se pudo actualizar el área: %s", error)
+        flash("No se pudo actualizar el área.", "error")
+    return redirect(url_for("lista_areas"))

@@ -1,0 +1,10 @@
+.git/
+.env
+.venv/
+env/
+venv/
+__pycache__/
+*.py[cod]
+my-app/static/downloads-excel/
+my-app/static/fotos_empleados/
+template-sneat-1.0.0.zip

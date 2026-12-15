@@ -19,12 +19,12 @@
             action="{{ url_for('loginCliente') }}"
             method="POST">
             <div class="mb-3">
-              <label for="cedula" class="form-label">Cédula</label>
+              <label for="email" class="form-label">Correo electrónico</label>
               <input
-                type="text"
+                type="email"
                 class="form-control"
-                name="cedula"
-                placeholder="Escribe tu cédula"
+                name="email"
+                placeholder="Escribe tu correo"
                 autofocus
                 required />
             </div>
@@ -54,8 +54,11 @@
               </button>
             </div>
           </form>
-
-        
+          {% if initial_setup %}
+          <div class="text-center">
+            <a href="{{ url_for('cpanelRegisterUser') }}">Configurar el primer administrador</a>
+          </div>
+          {% endif %}
         </div>
       </div>
     </div>

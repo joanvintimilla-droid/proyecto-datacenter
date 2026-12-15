@@ -25,12 +25,12 @@
               <!---->
               {% block body %}
 
-              {% if dataLogin.rol == 1 %}
+              {% if dataLogin.rol == 'admin' %}
               <div>
                 <h1>BIENVENIDO ADMINISTRADOR</h1>
               </div>
               {% endif %}
-              {% if dataLogin.rol == 2 %}
+              {% if dataLogin.rol == 'usuario' %}
               <div>
                 <h1>BIENVENIDO USUARIO</h1>
               </div>

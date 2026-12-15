@@ -6,7 +6,7 @@
 <div class="card">
   <div class="row ">
     <div class="col-md-12 mb-4">
-      <h3 class="text-center mt-5 mb-3">REPORTES ACCESO</h3>
+      <h3 class="text-center mt-5 mb-3">REGISTRO DE AUDITORÍA</h3>
       <hr />
     </div>
 
@@ -17,12 +17,12 @@
         style="width: 90%; align-self: center; background-color: rgb(163, 241, 181)">
         <div class="row p-3 text-center" style="margin-bottom: -18px;">
           <div class="col-md-6">
-            <p class="acceso"><b>Fecha Acceso Activo:</b></p>
-            <p class="acceso" style="margin-top: -10px;">{{lastAccess.fecha}}</p>
+            <p class="acceso"><b>Último inicio de sesión:</b></p>
+            <p class="acceso" style="margin-top: -10px;">{{ lastAccess.fecha_hora if lastAccess else 'Sin registros' }}</p>
           </div>
           <div class="col-md-6">
-            <p class="acceso"><b>Clave Acceso Activo:</b></p>
-            <p class="acceso" style="margin-top: -10px;">{{lastAccess.clave}}</p>
+            <p class="acceso"><b>Evento:</b></p>
+            <p class="acceso" style="margin-top: -10px;">{{ lastAccess.descripcion if lastAccess else '—' }}</p>
           </div>
         </div>
 
@@ -30,8 +30,8 @@
     </div>
 
     <div class="col-md-auto align-self-center">
-      <a href="/descargar-informe-accesos" class="btn btn-success btn-sm"
-        tooltip="Reporte de accesos">
+      <a href="{{ url_for('reporteBD') }}" class="btn btn-success btn-sm"
+        tooltip="Descargar auditoría">
         <i class="bi bi-arrow-clockwise"></i>
         Reporte
       </a>
@@ -44,33 +44,23 @@
         <thead>
           <tr style="background-color: #ddd">
             <th>ID</th>
-            <th>Cédula</th>
-            <th>Fecha</th>
-            <th>Área</th>
-            <th>Clave</th>
+            <th>Correo</th>
+            <th>Evento</th>
+            <th>Tabla</th>
+            <th>Descripción</th>
+            <th>Fecha y hora</th>
           </tr>
         </thead>
         <tbody>
           {% for reporte in reportes %}
-          {% if dataLogin.rol == 2 %}
-          {% if reporte.cedula == dataLogin.cedula%}
           <tr>
-            <td>{{ reporte.id_acceso}}</td>
-            <td>{{ reporte.cedula}}</td>
-            <td>{{ reporte.fecha}}</td>
-            <td>{{ reporte.nombre_area}}</td>
-            <td>{{ reporte.clave}}</td>
+            <td>{{ reporte.id_registro }}</td>
+            <td>{{ reporte.email or '—' }}</td>
+            <td>{{ reporte.tipo_evento }}</td>
+            <td>{{ reporte.tabla_afectada or '—' }}</td>
+            <td>{{ reporte.descripcion or '—' }}</td>
+            <td>{{ reporte.fecha_hora }}</td>
           </tr>
-          {%endif%}
-          {%else%}
-          <tr>
-            <td>{{ reporte.id_acceso}}</td>
-            <td>{{ reporte.cedula}}</td>
-            <td>{{ reporte.fecha}}</td>
-            <td>{{ reporte.nombre_area}}</td>
-            <td>{{ reporte.clave}}</td>
-          </tr>
-          {%endif%}
           {% endfor %}
         </tbody>
       </table>
