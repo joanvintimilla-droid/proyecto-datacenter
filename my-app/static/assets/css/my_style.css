@@ -238,3 +238,18 @@ tbody tr:hover {
 .acceso {
   line-height: 18px;
 }
+
+/* ---------- Foquito de acceso (verde / rojo) ---------- */
+.foco-wrap { display: inline-flex; align-items: center; gap: 8px; }
+.foco-texto { font-size: 0.78rem; color: #6c757d; }
+.foco {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  transition: background-color 0.3s, box-shadow 0.3s;
+}
+.foco-verde { background: #28c76f; box-shadow: 0 0 10px 3px rgba(40, 199, 111, 0.75); }
+.foco-rojo  { background: #ea5455; box-shadow: 0 0 10px 3px rgba(234, 84, 85, 0.6); }
+.foco-lg { width: 28px; height: 28px; }
