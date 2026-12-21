@@ -11,7 +11,7 @@ body {
 
 /*Inicio del loader */
 #loader-out {
-  background-color: #cecece;
+  background-color: #e9e4fb;
   opacity: 0.5;
   position: fixed;
   width: 100%;
@@ -32,7 +32,7 @@ body {
   left: 50%;
   margin-right: -50%;
   transform: translate(-50%, -50%);
-  border: 5px solid #cecece;
+  border: 5px solid #e9e4fb;
   border-radius: 50%;
   -webkit-animation: borderScale 1s infinite ease-in-out;
   animation: borderScale 1s infinite ease-in-out;
@@ -52,7 +52,7 @@ body {
     border: 5px solid white;
   }
   50% {
-    border: 25px solid #08b324;
+    border: 25px solid #b8aee8;
   }
   100% {
     border: 5px solid white;
@@ -64,7 +64,7 @@ body {
     border: 5px solid white;
   }
   50% {
-    border: 25px solid #08b324;
+    border: 25px solid #b8aee8;
   }
   100% {
     border: 5px solid white;
@@ -92,7 +92,7 @@ body {
 }
 
 .bx-menu {
-  background-color: #08b324 !important;
+  background-color: #b8aee8 !important;
   color: #fff;
   padding: 10px 10px;
   border-radius: 50%;
@@ -128,8 +128,8 @@ tbody tr:hover {
 
 .borderCheckbox {
   cursor: pointer;
-  border-color: #08b324;
-  box-shadow: 0 2px 4px 0 rgba(10, 207, 10, 0.4);
+  border-color: #b8aee8;
+  box-shadow: 0 2px 4px 0 rgba(123, 111, 196, 0.35);
 }
 .pagination {
   justify-content: center;
@@ -143,12 +143,12 @@ tbody tr:hover {
   width: 100vw;
   height: 100vh;
   z-index: 100000000;
-  background-color: #cecece;
+  background-color: #e9e4fb;
   opacity: 0.5;
 }
 
 .pesos {
-  background-color: #08b324;
+  background-color: #b8aee8;
   color: #fff;
   padding: 2px;
   border-radius: 10%;
@@ -192,7 +192,7 @@ tbody tr:hover {
 }
 
 .alert-success {
-  background-color: #48c808 !important;
+  background-color: #c6ecd2 !important;
   color: #fff !important;
 }
 
@@ -200,7 +200,7 @@ tbody tr:hover {
   text-transform: uppercase !important;
 }
 .btn-primary {
-  background-color: #09c046 !important;
+  background-color: #c9c1f2 !important;
   border: none !important;
 }
 .btn-close {
@@ -227,7 +227,7 @@ tbody tr:hover {
 
 #informe_general:hover {
   cursor: pointer;
-  border-bottom: dotted 1px #08b324;
+  border-bottom: dotted 1px #b8aee8;
 }
 
 #search {
@@ -250,6 +250,28 @@ tbody tr:hover {
   border: 1px solid rgba(0, 0, 0, 0.25);
   transition: background-color 0.3s, box-shadow 0.3s;
 }
-.foco-verde { background: #28c76f; box-shadow: 0 0 10px 3px rgba(40, 199, 111, 0.75); }
-.foco-rojo  { background: #ea5455; box-shadow: 0 0 10px 3px rgba(234, 84, 85, 0.6); }
+.foco-verde { background: #8fd9ae; box-shadow: 0 0 10px 3px rgba(143, 217, 174, 0.75); }
+.foco-rojo  { background: #f4a6a6; box-shadow: 0 0 10px 3px rgba(244, 166, 166, 0.6); }
 .foco-lg { width: 28px; height: 28px; }
+
+/* ========== Tema pastel (general) ========== */
+body { background-color: #faf8ff !important; }
+#layout-menu { background-color: #f1eefc !important; }
+#layout-menu .menu-item.active > .menu-link { background-color: #d9d2f7 !important; color: #3f3578 !important; }
+.menu-inner-shadow { display: none !important; }
+.card { background-color: #fff; border: 1px solid #ebe7fa; }
+thead tr { background-color: #e4def9 !important; }
+.colorTheadTrTh, thead th { color: #3f3578 !important; }
+
+/* Texto oscuro sobre fondos pastel para que se lea bien */
+.btn-primary, .bx-menu, .pesos, .alert-success { color: #2f2a55 !important; }
+.btn-primary:hover { background-color: #b8aee8 !important; }
+.btn-success { background-color: #c6ecd2 !important; border-color: #c6ecd2 !important; color: #1f5134 !important; }
+.btn-success span { color: #1f5134 !important; }
+.btn-danger { background-color: #f8c8c8 !important; border-color: #f8c8c8 !important; color: #7a2525 !important; }
+.btn-warning { background-color: #fde2b8 !important; border-color: #fde2b8 !important; color: #6b4510 !important; }
+.btn-info { background-color: #c4e6f5 !important; border-color: #c4e6f5 !important; color: #16506b !important; }
+.btn-danger i, .btn-success i, .btn-warning i, .btn-info i, .btn-danger span, .btn-warning span, .btn-info span { color: inherit !important; }
+.badge.bg-success, .progress-bar.bg-success { background-color: #c6ecd2 !important; color: #1f5134 !important; }
+.badge.bg-danger, .progress-bar.bg-danger { background-color: #f8c8c8 !important; color: #7a2525 !important; }
+.badge.bg-warning, .progress-bar.bg-warning { background-color: #fde2b8 !important; color: #6b4510 !important; }
