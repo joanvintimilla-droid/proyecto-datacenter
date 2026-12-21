@@ -1,35 +1,48 @@
 {% extends 'public/areas/base_area.html' %}
 {% block icono %}<i class="bi bi-battery-charging"></i>{% endblock %}
 {% block contenido %}
-<div class="row g-3 mb-3">
-  <div class="col-md-6"><div class="card"><div class="card-body text-center">
-    <div class="text-muted">Autonomía estimada</div>
-    <h2 id="autonomia" class="mb-0">--</h2></div></div></div>
-  <div class="col-md-6"><div class="card"><div class="card-body text-center">
-    <div class="text-muted">Alimentación actual</div>
-    <h2 id="modo" class="mb-0">--</h2></div></div></div>
+<style>
+.dc-bat{position:relative;height:170px;width:84px;margin:14px auto 10px;border:3px solid var(--vd);border-radius:12px;padding:4px;display:flex;align-items:flex-end}
+.dc-bat:before{content:"";position:absolute;top:-10px;left:26px;width:26px;height:7px;background:var(--vd);border-radius:4px 4px 0 0}
+.dc-bat i{display:block;width:100%;border-radius:6px;transition:height .8s;background:repeating-linear-gradient(0deg,var(--c) 0 12px,transparent 12px 15px)}
+</style>
+<div class="row g-3">
+<div class="col-lg-4"><div class="card"><div class="card-body"><h5>Autonomía estimada</h5><div id="gAuto"></div></div></div></div>
+<div class="col-lg-8"><div class="card"><div class="card-body"><h5>Alimentación actual</h5><div id="modo" class="dc-num my-2">--</div><div class="row text-center" id="bancos"></div></div></div></div>
 </div>
-<div class="card"><div class="card-body">
-  <h5 class="mb-3">Bancos de baterías</h5>
-  <div id="bancos"></div>
-</div></div>
 {% endblock %}
 {% block areaJS %}
+<script src="{{ url_for('static', filename='assets/vendor/libs/apex-charts/apexcharts.js') }}"></script>
 <script>
-  function pintar(d) {
-    document.getElementById("autonomia").textContent = d.autonomia_min + " min";
-    var m = document.getElementById("modo");
-    m.textContent = d.modo;
-    m.className = "mb-0 " + (d.modo === "Respaldo" ? "text-warning" : "text-success");
-    var html = "";
-    d.bancos.forEach(function (b) {
-      var color = b.carga < 80 ? "bg-warning" : "bg-success";
-      html += '<div class="mb-3"><div class="d-flex justify-content-between">' +
-        "<strong>" + b.nombre + "</strong><span>" + b.estado + " · " + b.carga + "%</span></div>" +
-        '<div class="progress" style="height:18px"><div class="progress-bar ' + color +
-        '" style="width:' + b.carga + '%"></div></div></div>';
+  var $ = function (id) { return document.getElementById(id); };
+  function anillo(id, etiqueta, max, unidad) {
+    var g = new ApexCharts($(id), {
+      chart: { type: "radialBar", height: 260 }, series: [0], labels: [etiqueta], colors: ["#7c5cd6"],
+      fill: { type: "gradient", gradient: { shade: "light", gradientToColors: ["#35c9c0"], stops: [0, 100] } },
+      stroke: { lineCap: "round" },
+      plotOptions: { radialBar: { startAngle: -130, endAngle: 130, hollow: { size: "64%" }, track: { background: "#eeeaf9" },
+        dataLabels: { value: { fontSize: "26px", formatter: function (p) { return Math.round(p * max / 100) + unidad; } } } } }
     });
-    document.getElementById("bancos").innerHTML = html;
+    g.render();
+    return function (v) { g.updateSeries([Math.min(100, v * 100 / max)]); };
+  }
+  var auto = anillo("gAuto", "Autonomía", 60, " min");
+  function pintar(d) {
+    auto(d.autonomia_min);
+    $("modo").textContent = d.modo;
+    $("modo").className = "dc-num my-2 " + (d.modo === "Respaldo" ? "text-warning" : "text-success");
+    if (!$("bancos").children.length) {
+      $("bancos").innerHTML = d.bancos.map(function (b, i) {
+        return '<div class="col-6 col-md-3"><div class="dc-bat"><i id="n' + i + '" style="height:0"></i></div><strong>' +
+          b.nombre + '</strong><div class="dc-num" id="c' + i + '"></div><div class="text-muted" id="e' + i + '"></div></div>';
+      }).join("");
+    }
+    d.bancos.forEach(function (b, i) {
+      $("n" + i).parentNode.className = "dc-bat " + (b.carga < 80 ? "wa" : "ok");
+      $("n" + i).style.height = b.carga + "%";
+      $("c" + i).textContent = b.carga + "%";
+      $("e" + i).textContent = b.estado;
+    });
   }
   pintar({{ datos|tojson }});
   iniciarActualizacion(pintar, 4000);

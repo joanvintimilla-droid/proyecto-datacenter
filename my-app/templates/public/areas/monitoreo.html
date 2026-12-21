@@ -1,45 +1,45 @@
 {% extends 'public/areas/base_area.html' %}
 {% block icono %}<i class="bi bi-display"></i>{% endblock %}
 {% block contenido %}
-<div class="row g-3 mb-3">
-  <div class="col-md-3"><div class="card"><div class="card-body text-center">
-    <div class="text-muted">Temperatura</div>
-    <h2 id="temp" class="mb-0">--</h2></div></div></div>
-  <div class="col-md-3"><div class="card"><div class="card-body text-center">
-    <div class="text-muted">Humedad</div>
-    <h2 id="hum" class="mb-0">--</h2></div></div></div>
-  <div class="col-md-3"><div class="card"><div class="card-body text-center">
-    <div class="text-muted">Alertas activas</div>
-    <h2 id="alertas" class="mb-0">--</h2></div></div></div>
-  <div class="col-md-3"><div class="card"><div class="card-body text-center">
-    <div class="text-muted">Puertas</div>
-    <h2 id="puertas" class="mb-0">--</h2></div></div></div>
-</div>
-<div class="card"><div class="card-body">
-  <h5>Temperatura de la sala (en vivo)</h5>
-  <div id="grafica"></div>
+<div class="row g-3">
+<div class="col-lg-4"><div class="card"><div class="card-body"><h5>Temperatura</h5><div id="gTemp"></div></div></div></div>
+<div class="col-lg-4"><div class="card"><div class="card-body"><h5>Humedad</h5><div id="gHum"></div></div></div></div>
+<div class="col-lg-4"><div class="row g-3"><div class="col-6 col-lg-12"><div class="card"><div class="card-body text-center"><div class="text-muted">Alertas activas</div><div id="alertas" class="dc-num">--</div></div></div></div>
+<div class="col-6 col-lg-12"><div class="card"><div class="card-body text-center"><div class="text-muted">Puertas</div><div id="puertas" class="dc-num">--</div></div></div></div>
 </div></div>
+<div class="col-lg-12"><div class="card"><div class="card-body"><h5>Temperatura de la sala (en vivo)</h5><div id="grafica"></div></div></div></div>
+</div>
 {% endblock %}
 {% block areaJS %}
 <script src="{{ url_for('static', filename='assets/vendor/libs/apex-charts/apexcharts.js') }}"></script>
 <script>
+  var $ = function (id) { return document.getElementById(id); };
+  function anillo(id, etiqueta, max, unidad) {
+    var g = new ApexCharts($(id), {
+      chart: { type: "radialBar", height: 260 }, series: [0], labels: [etiqueta], colors: ["#7c5cd6"],
+      fill: { type: "gradient", gradient: { shade: "light", gradientToColors: ["#35c9c0"], stops: [0, 100] } },
+      stroke: { lineCap: "round" },
+      plotOptions: { radialBar: { startAngle: -130, endAngle: 130, hollow: { size: "64%" }, track: { background: "#eeeaf9" },
+        dataLabels: { value: { fontSize: "26px", formatter: function (p) { return Math.round(p * max / 100) + unidad; } } } } }
+    });
+    g.render();
+    return function (v) { g.updateSeries([Math.min(100, v * 100 / max)]); };
+  }
+  var temp = anillo("gTemp", "Temperatura", 35, " °C"), hum = anillo("gHum", "Humedad", 100, " %");
   var puntos = [];
-  var grafica = new ApexCharts(document.getElementById("grafica"), {
-    chart: { type: "line", height: 280, animations: { enabled: false } },
-    series: [{ name: "°C", data: [] }],
-    stroke: { curve: "smooth" },
-    yaxis: { min: 15, max: 35 },
-    xaxis: { labels: { show: false } },
+  var grafica = new ApexCharts($("grafica"), {
+    chart: { type: "area", height: 280, toolbar: { show: false } },
+    series: [{ name: "°C", data: [] }], colors: ["#7c5cd6"],
+    stroke: { curve: "smooth", width: 3 }, markers: { size: 4 }, dataLabels: { enabled: false },
+    fill: { type: "gradient", gradient: { opacityFrom: 0.55, opacityTo: 0.05 } },
+    grid: { borderColor: "#e5def8" }, yaxis: { min: 15, max: 35 }, xaxis: { labels: { show: false } }
   });
   grafica.render();
-
   function pintar(d) {
-    document.getElementById("temp").textContent = d.temperatura + " °C";
-    document.getElementById("hum").textContent = d.humedad + " %";
-    var a = document.getElementById("alertas");
-    a.textContent = d.alertas;
-    a.className = "mb-0 " + (d.alertas ? "text-danger" : "text-success");
-    document.getElementById("puertas").textContent = d.puertas;
+    temp(d.temperatura); hum(d.humedad);
+    $("alertas").textContent = d.alertas;
+    $("alertas").className = "dc-num " + (d.alertas ? "text-danger" : "text-success");
+    $("puertas").textContent = d.puertas;
     puntos.push(d.temperatura);
     if (puntos.length > 20) puntos.shift();
     grafica.updateSeries([{ name: "°C", data: puntos }]);

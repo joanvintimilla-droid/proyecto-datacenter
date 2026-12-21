@@ -1,33 +1,47 @@
 {% extends 'public/areas/base_area.html' %}
 {% block icono %}<i class="bi bi-server"></i>{% endblock %}
 {% block contenido %}
-<div class="card"><div class="card-body">
-  <h5 class="mb-3">Servidores y racks</h5>
-  <div class="table-responsive">
-    <table class="table table-hover">
-      <thead><tr style="background-color:#ddd">
-        <th>Servidor</th><th>Rack</th><th>Estado</th><th>CPU</th><th>RAM</th>
-      </tr></thead>
-      <tbody id="filas"></tbody>
-    </table>
-  </div>
-</div></div>
+<style>
+.dc-rack{background:#2b2150;border-radius:12px;padding:12px;color:#e5def8}
+.dc-u{background:#3d2f6e;border:1px solid #5b479c;border-radius:8px;padding:10px 12px;margin-top:8px}
+.dc-u .dc-bar{background:#241a45;flex:1}
+</style>
+<div class="row g-3">
+<div class="col-lg-12"><div class="card"><div class="card-body"><h5>Racks de servidores</h5><div class="row g-3" id="racks"></div></div></div></div>
+<div class="col-lg-12"><div class="card"><div class="card-body"><h5>Comparativa de CPU y RAM</h5><div id="grafica"></div></div></div></div>
+</div>
 {% endblock %}
 {% block areaJS %}
+<script src="{{ url_for('static', filename='assets/vendor/libs/apex-charts/apexcharts.js') }}"></script>
 <script>
-  function barra(v) {
-    return '<div class="progress" style="height:14px;min-width:120px"><div class="progress-bar ' +
-      claseNivel(v, 60, 85) + '" style="width:' + v + '%">' + v + "%</div></div>";
+  var $ = function (id) { return document.getElementById(id); };
+  var grafica = new ApexCharts($("grafica"), {
+    chart: { type: "bar", height: 280, toolbar: { show: false } }, series: [], colors: ["#7c5cd6", "#35c9c0"],
+    plotOptions: { bar: { borderRadius: 5, columnWidth: "55%" } }, dataLabels: { enabled: false },
+    yaxis: { min: 0, max: 100 }, grid: { borderColor: "#e5def8" }
+  });
+  grafica.render();
+  function uso(n, v) {
+    return '<div class="d-flex align-items-center gap-2 small"><span style="width:34px">' + n + '</span><div class="dc-bar ' +
+      (v >= 85 ? "bad" : v >= 60 ? "wa" : "ok") + '"><i style="width:' + v + '%"></i></div><span style="width:38px">' + v + "%</span></div>";
   }
   function pintar(d) {
-    var html = "";
+    var racks = {};
     d.servidores.forEach(function (s) {
       var ok = s.estado === "En línea";
-      html += "<tr><td><strong>" + s.nombre + "</strong></td><td>" + s.rack + "</td><td>" +
-        '<span class="badge ' + (ok ? "bg-success" : "bg-danger") + '">' + s.estado + "</span></td><td>" +
-        (ok ? barra(s.cpu) : "—") + "</td><td>" + (ok ? barra(s.ram) : "—") + "</td></tr>";
+      racks[s.rack] = (racks[s.rack] || "") + '<div class="dc-u ' + (ok ? "ok" : "bad") + '"><div class="d-flex justify-content-between mb-1"><strong>' +
+        '<span class="dc-led"></span>' + s.nombre + "</strong><small>" + s.estado + "</small></div>" +
+        (ok ? uso("CPU", s.cpu) + uso("RAM", s.ram) : '<div class="small">Sin lecturas</div>') + "</div>";
     });
-    document.getElementById("filas").innerHTML = html;
+    $("racks").innerHTML = Object.keys(racks).map(function (r) {
+      return '<div class="col-md-6"><div class="dc-rack"><strong>' + r + "</strong>" + racks[r] + "</div></div>";
+    }).join("");
+    grafica.updateOptions({
+      xaxis: { categories: d.servidores.map(function (s) { return s.nombre; }) },
+      series: ["cpu", "ram"].map(function (k) {
+        return { name: k.toUpperCase(), data: d.servidores.map(function (s) { return s.estado === "En línea" ? s[k] : 0; }) };
+      })
+    });
   }
   pintar({{ datos|tojson }});
   iniciarActualizacion(pintar, 4000);

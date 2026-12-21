@@ -2,29 +2,36 @@
 {% block title %}{{ area.nombre_area }}{% endblock %}
 
 {% block body %}
-<div class="card mb-4" style="border-radius: 0px !important">
-  <div class="card-body d-flex flex-wrap justify-content-between align-items-center">
-    <div>
-      <h3 class="mb-1">
-        {% block icono %}<i class="bi bi-hdd-rack-fill"></i>{% endblock %}
-        Área: {{ area.nombre_area }}
-        {% if area.activo %}
-        <span class="badge bg-success ms-2">Activa</span>
-        {% else %}
-        <span class="badge bg-danger ms-2">Inactiva</span>
-        {% endif %}
-      </h3>
-      <div class="text-muted">{{ area.descripcion or 'Panel de la sala del datacenter' }}</div>
-    </div>
-    <!-- Luz de acceso: 1 minuto encendida y luego se apaga -->
-    <div class="text-center">
-      <span id="foco" class="foco foco-lg foco-rojo"></span>
-      <div id="focoTexto" class="small fw-semibold mt-1"></div>
-    </div>
+<style>
+.dc{--v:#7c5cd6;--vd:#3d2c78;--l:#e5def8;--ok:#35c98a;--wa:#f5a83d;--bad:#ef5b6b;font-variant-numeric:tabular-nums}
+.dc-hero{background:linear-gradient(var(--l) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,var(--l) 1px,transparent 1px) 0 0/22px 22px,#f4f1fd;border:1px solid #cfc3f1;border-left:6px solid var(--v);border-radius:14px;padding:22px 26px;margin-bottom:18px}
+.dc-hero h3,.dc h5,.dc-num{color:var(--vd)}
+.dc-ico{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:12px;background:var(--vd);color:#d9ceff;margin-right:12px;box-shadow:0 0 18px #7c5cd680}
+.dc .card{border:1px solid #d8cef5;border-radius:14px;box-shadow:0 6px 20px #7c5cd61f;height:100%}
+.dc-num{font-size:2.1rem;font-weight:700;line-height:1.2}
+.dc-bar{height:10px;border-radius:9px;background:#eeeaf9;overflow:hidden}
+.dc-bar i{display:block;height:100%;transition:width .8s}
+.dc .ok{--c:var(--ok)}.dc .wa{--c:var(--wa)}.dc .bad{--c:var(--bad)}
+.dc-bar i{background:var(--c)}
+.dc-led{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);margin-right:6px}
+</style>
+<div class="dc">
+<div class="dc-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div>
+    <h3 class="mb-1"><span class="dc-ico">{% block icono %}<i class="bi bi-hdd-rack-fill"></i>{% endblock %}</span>Área: {{ area.nombre_area }}
+      {% if area.activo %}<span class="badge bg-success ms-2">Activa</span>{% else %}<span class="badge bg-danger ms-2">Inactiva</span>{% endif %}
+    </h3>
+    <div class="text-muted">{{ area.descripcion or 'Panel de la sala del datacenter' }}</div>
+  </div>
+  <!-- Luz de acceso: 1 minuto encendida y luego se apaga -->
+  <div class="text-center">
+    <span id="foco" class="foco foco-lg foco-rojo"></span>
+    <div id="focoTexto" class="small fw-semibold mt-1"></div>
   </div>
 </div>
 
 {% block contenido %}{% endblock %}
+</div>
 {% endblock %}
 
 {% block customJS %}
