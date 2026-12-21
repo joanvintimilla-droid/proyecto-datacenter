@@ -1,95 +1,125 @@
 {% extends 'public/base_cpanel.html' %}
-<!---->
-{% block title %}Crear Clave{% endblock %} {% block customCSS %}
-<style>
-  /* Tu código CSS personalizado va aquí */
-  .contenedor {
-    border-style: solid;
-    border-color: rgba(128, 128, 128, 0.3);
-    border-width: 1px;
-    border-radius: 5px;
-  }
-  .campo_clave input {
-    float: left;
-    width: 95%;
-  }
-  .campo_clave button {
-    width: 5%;
-  }
-</style>
-{% endblock %}
-<!---->
+{% block title %}Generar código{% endblock %}
+
 {% block body %}
-<div class="container-xxl">
-  <div class="card">
-    <div class="card-body">
-      <div class="app-brand justify-content-center">
-        <span class="app-brand-logo">
-          <img
-            class="logo"
-            style="display: flex"
-            src="{{ url_for('static', filename ='./assets/img/logo.png') }}"
-            alt="Logo"
-          />
-        </span>
+<div class="card" style="border-radius: 0px !important">
+  <div class="card-body">
+    <h3 class="text-center mt-3 mb-1">GENERAR CÓDIGO TEMPORAL</h3>
+    <p class="text-center text-muted">
+      Código de 4 dígitos, válido por 1 minuto y de un solo uso. Entrégaselo
+      al usuario para que lo escriba al iniciar sesión.
+    </p>
+    <hr />
+
+    <!-- Código generado -->
+    <div id="panelCodigo" class="text-center my-4" style="display: none">
+      <div class="text-muted mb-1">
+        Código para <strong id="codigoPara"></strong>
       </div>
+      <div id="codigoValor"
+           style="font-size: 3.5rem; letter-spacing: 0.6rem; font-weight: 700"></div>
+      <div class="mt-2">
+        <span id="foco" class="foco foco-lg foco-verde"></span>
+        <span id="cuenta" class="ms-2 fw-semibold"></span>
+      </div>
+    </div>
+    <div id="errorCodigo" class="alert alert-danger text-center"
+         style="display: none"></div>
 
-      <form class="mb-3" method="POST">
-        <div class="contenedor mb-3">
-          <label class="form-label"> GENERACION DE CLAVE </label>
-          <div class="campo_clave">
-            <input
-              class="form-control"
-              type="password"
-              name="clave_audi"
-              id="clave_audi"
-              readonly
-            />
-            <button
-              class="btn btn-outline-primary"
-              type="button"
-              id="togglePassword"
-            >
-              <i class="bi bi-eye"></i>
-            </button>
-          </div>
-        </div>
-
-        <div class="mb-3">
-          <button
-            type="button"
-            class="btn btn-secondary w-100"
-            onclick="generacionClave('{{dataLogin.id}}')"
-          >
-            Generar Clave
-            <i class="bi bi-key-fill"></i>
-          </button>
-        </div>
-      </form>
+    <div class="table-responsive text-nowrap">
+      <table class="table table-hover">
+        <thead>
+          <tr style="background-color: #ddd">
+            <th>Usuario</th>
+            <th>Correo</th>
+            <th>Área</th>
+            <th>Estado del área</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in usuarios_codigo %}
+          {% set puede = u.activo and u.nombre_area and u.area_activa %}
+          <tr>
+            <td>{{ u.nombre }} {{ u.apellido }}</td>
+            <td>{{ u.email }}</td>
+            <td>{{ u.nombre_area or 'Sin área' }}</td>
+            <td>
+              {% if not u.nombre_area %}
+              <span class="badge bg-secondary">Sin área</span>
+              {% elif u.area_activa %}
+              <span class="badge bg-success">Activa</span>
+              {% else %}
+              <span class="badge bg-danger">Inactiva</span>
+              {% endif %}
+            </td>
+            <td>
+              <button type="button" class="btn btn-primary btn-sm"
+                      {% if not puede %}disabled
+                      title="Usuario inactivo o sin área activa"{% endif %}
+                      onclick="generar({{ u.id_usuario }}, '{{ (u.nombre ~ ' ' ~ u.apellido)|e }}')">
+                <i class="bi bi-key-fill"></i> Generar código
+              </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-center">No hay usuarios registrados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
   </div>
 </div>
-{% endblock %} {% block customJS %}
+{% endblock %}
+
+{% block customJS %}
 <script>
-  function generacionClave(id) {
-    fetch("/generar-y-guardar-clave/"+id) // Ruta para generar la clave
-      .then((response) => response.text())
-      .then((data) => {
-        document.getElementById("clave_audi").value = data.trim(); // Actualiza el valor del campo con la clave generada
+  var reloj = null;
+
+  function generar(id, nombre) {
+    var error = document.getElementById("errorCodigo");
+    error.style.display = "none";
+    fetch("/generar-codigo/" + id, { method: "POST" })
+      .then(function (r) {
+        return r.json().then(function (j) { return { ok: r.ok, j: j }; });
       })
-      .catch((error) => {
-        console.error("Error:", error);
+      .then(function (res) {
+        if (!res.ok) {
+          error.textContent = res.j.error || "No se pudo generar el código.";
+          error.style.display = "block";
+          document.getElementById("panelCodigo").style.display = "none";
+          return;
+        }
+        mostrar(nombre, res.j.codigo, res.j.segundos);
+      })
+      .catch(function () {
+        error.textContent = "No se pudo generar el código.";
+        error.style.display = "block";
       });
   }
 
-  // MOSTRAR Y OCULTAR CONSTRASEÑA
-  document
-    .getElementById("togglePassword")
-    .addEventListener("click", function () {
-      const claveField = document.getElementById("clave_audi");
-      const type =
-        claveField.getAttribute("type") === "password" ? "text" : "password";
-      claveField.setAttribute("type", type);
-    });
+  function mostrar(nombre, codigo, segundos) {
+    clearInterval(reloj);
+    var panel = document.getElementById("panelCodigo");
+    var foco = document.getElementById("foco");
+    var cuenta = document.getElementById("cuenta");
+    document.getElementById("codigoPara").textContent = nombre;
+    document.getElementById("codigoValor").textContent = codigo;
+    panel.style.display = "block";
+    foco.className = "foco foco-lg foco-verde";
+    var restante = segundos;
+    cuenta.textContent = "Vence en " + restante + " s";
+    reloj = setInterval(function () {
+      restante -= 1;
+      if (restante <= 0) {
+        clearInterval(reloj);
+        foco.className = "foco foco-lg foco-rojo";
+        cuenta.textContent = "Código vencido";
+        document.getElementById("codigoValor").textContent = "····";
+      } else {
+        cuenta.textContent = "Vence en " + restante + " s";
+      }
+    }, 1000);
+  }
 </script>
 {% endblock %}

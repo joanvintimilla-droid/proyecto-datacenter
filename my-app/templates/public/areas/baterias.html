@@ -1,0 +1,37 @@
+{% extends 'public/areas/base_area.html' %}
+{% block icono %}<i class="bi bi-battery-charging"></i>{% endblock %}
+{% block contenido %}
+<div class="row g-3 mb-3">
+  <div class="col-md-6"><div class="card"><div class="card-body text-center">
+    <div class="text-muted">Autonomía estimada</div>
+    <h2 id="autonomia" class="mb-0">--</h2></div></div></div>
+  <div class="col-md-6"><div class="card"><div class="card-body text-center">
+    <div class="text-muted">Alimentación actual</div>
+    <h2 id="modo" class="mb-0">--</h2></div></div></div>
+</div>
+<div class="card"><div class="card-body">
+  <h5 class="mb-3">Bancos de baterías</h5>
+  <div id="bancos"></div>
+</div></div>
+{% endblock %}
+{% block areaJS %}
+<script>
+  function pintar(d) {
+    document.getElementById("autonomia").textContent = d.autonomia_min + " min";
+    var m = document.getElementById("modo");
+    m.textContent = d.modo;
+    m.className = "mb-0 " + (d.modo === "Respaldo" ? "text-warning" : "text-success");
+    var html = "";
+    d.bancos.forEach(function (b) {
+      var color = b.carga < 80 ? "bg-warning" : "bg-success";
+      html += '<div class="mb-3"><div class="d-flex justify-content-between">' +
+        "<strong>" + b.nombre + "</strong><span>" + b.estado + " · " + b.carga + "%</span></div>" +
+        '<div class="progress" style="height:18px"><div class="progress-bar ' + color +
+        '" style="width:' + b.carga + '%"></div></div></div>';
+    });
+    document.getElementById("bancos").innerHTML = html;
+  }
+  pintar({{ datos|tojson }});
+  iniciarActualizacion(pintar, 4000);
+</script>
+{% endblock %}

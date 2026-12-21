@@ -25,6 +25,8 @@
                 class="form-control"
                 name="email"
                 placeholder="Escribe tu correo"
+                value="{{ email or '' }}"
+                autocomplete="username"
                 autofocus
                 required />
             </div>
@@ -48,6 +50,29 @@
               </div>
             </div>
             <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <label class="form-label" for="codigo_temporal">Código temporal</label>
+                <span class="foco-wrap" title="Estado del acceso">
+                  <span id="focoTexto" class="foco-texto">Ingresa tu correo</span>
+                  <span id="foco" class="foco foco-rojo" role="status"
+                        aria-label="Acceso no permitido"></span>
+                </span>
+              </div>
+              <input
+                type="text"
+                class="form-control"
+                name="codigo_temporal"
+                id="codigo_temporal"
+                inputmode="numeric"
+                pattern="[0-9]{4}"
+                maxlength="4"
+                autocomplete="off"
+                placeholder="4 dígitos (te lo da el administrador)" />
+              <div class="form-text">
+                Los administradores no necesitan código.
+              </div>
+            </div>
+            <div class="mb-3">
               <button class="btn btn-primary w-100" type="submit">
                 Entrar ahora
                 <i class="bi bi-arrow-right-circle"></i>
@@ -64,3 +89,43 @@
     </div>
   </div>
 </div>
+
+<script>
+  // Foquito: verde = ese correo puede acceder ahora; rojo = no puede.
+  (function () {
+    var email = document.querySelector('input[name="email"]');
+    var foco = document.getElementById("foco");
+    var texto = document.getElementById("focoTexto");
+    var espera = null;
+
+    function pintar(ok, msg) {
+      foco.className = "foco " + (ok ? "foco-verde" : "foco-rojo");
+      foco.setAttribute(
+        "aria-label",
+        ok ? "Acceso permitido" : "Acceso no permitido"
+      );
+      texto.textContent = msg;
+    }
+
+    function consultar() {
+      var valor = email.value.trim();
+      if (!valor) {
+        pintar(false, "Ingresa tu correo");
+        return;
+      }
+      fetch("/estado-acceso?email=" + encodeURIComponent(valor))
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          pintar(j.permitido, j.permitido ? "Acceso permitido" : "Acceso no permitido");
+        })
+        .catch(function () { pintar(false, "Sin conexión"); });
+    }
+
+    email.addEventListener("input", function () {
+      clearTimeout(espera);
+      espera = setTimeout(consultar, 400);
+    });
+    setInterval(consultar, 5000); // el código vence a los 60 s: se actualiza solo
+    consultar();
+  })();
+</script>

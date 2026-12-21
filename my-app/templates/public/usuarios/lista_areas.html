@@ -18,7 +18,12 @@
           <div class="campo_clave">
             <!-- Asegúrate de que el atributo name coincida con el nombre del campo en la función de Flask -->
             <input type="text" name="nombre_area" id="nombreSeleccionado" class="form-control"
-              placeholder="Nombre seleccionado" />
+              placeholder="Nombre del área" required />
+            <label class="form-label mt-3" for="estadoNuevo">Estado</label>
+            <select name="activo" id="estadoNuevo" class="form-select">
+              <option value="1" selected>Activa</option>
+              <option value="0">Inactiva</option>
+            </select>
             <div class="botones mt-3">
               <button id="botonGuardar" class="btn btn-outline-primary btn-sm" type="submit">
                 <!-- Cambia el tipo de botón a 'submit' para enviar el formulario -->
@@ -36,7 +41,12 @@
         <div class="contenedor">
           <label class="form-label">Actualizar Área</label>
           <input class="form-control" name="nombre_area" id="inputArea">
-          <input name="id_area" hidden id="inputId"> 
+          <input name="id_area" hidden id="inputId">
+          <label class="form-label mt-3" for="inputActivo">Estado</label>
+          <select name="activo" id="inputActivo" class="form-select">
+            <option value="1">Activa</option>
+            <option value="0">Inactiva</option>
+          </select>
         </div>
         <div class="mt-3">
           <button id="botonGuardar" class="btn btn-outline-primary btn-sm" type="submit">
@@ -69,6 +79,7 @@
             <tr>
               <th>ID</th>
               <th>Nombre</th>
+              <th>Estado</th>
               <th>Acción</th>
             </tr>
           </thead>
@@ -77,9 +88,26 @@
             <tr id="{{ area.id_area }}">
               <td>{{ area.id_area }}</td>
               <td>{{ area.nombre_area }}</td>
+              <td>
+                {% if area.activo %}
+                <span class="badge bg-success"><span class="foco foco-verde" style="width:10px;height:10px;box-shadow:none"></span> Activa</span>
+                {% else %}
+                <span class="badge bg-danger"><span class="foco foco-rojo" style="width:10px;height:10px;box-shadow:none"></span> Inactiva</span>
+                {% endif %}
+              </td>
 
               <td width="10px">
-                <a onclick="editar('{{area.nombre_area}}', '{{area.id_area}}')" class="btn btn-success btn-sm" tooltip="Actualizar Registro">
+                <a href="{{ url_for('verArea', id_area=area.id_area) }}" class="btn btn-primary btn-sm">
+                  <i class="bi bi-eye"></i>
+                  Ver
+                </a>
+                <form action="{{ url_for('cambiarEstadoDeArea', id_area=area.id_area) }}" method="POST" style="display:inline">
+                  <button type="submit" class="btn btn-warning btn-sm">
+                    <i class="bi bi-toggle-on"></i>
+                    {{ 'Desactivar' if area.activo else 'Activar' }}
+                  </button>
+                </form>
+                <a onclick="editar('{{area.nombre_area}}', '{{area.id_area}}', '{{ 1 if area.activo else 0 }}')" class="btn btn-success btn-sm" tooltip="Actualizar Registro">
                   <i class="bi bi-arrow-clockwise"></i>
                   Actualizar
                 </a>
@@ -116,11 +144,12 @@
 
   }
 
-  function editar(nombre_area, id_area) {
+  function editar(nombre_area, id_area, activo) {
     var formEditar = document.getElementById("formActualizar")
     var formCrear = document.getElementById("formCrear");
     var area = document.getElementById("inputArea")
     var id = document.getElementById("inputId")
+    document.getElementById("inputActivo").value = activo
 
     if(formEditar.style.display === "none"){
       formEditar.style.display = "block";

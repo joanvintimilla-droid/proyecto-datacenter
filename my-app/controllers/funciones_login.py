@@ -28,6 +28,8 @@ def recibeInsertRegisterUser(
 
     password_hash = generate_password_hash(pass_user, method="scrypt")
     area_id = id_area or None
+    if role == "usuario" and not area_id:
+        return False  # un usuario necesita un área asignada
 
     with connectionBD() as connection:
         with connection.cursor(dictionary=True) as cursor:
@@ -128,6 +130,8 @@ def procesar_update_perfil(data_form, user_id):
             )
             if not name or not surname or role not in VALID_ROLES:
                 return 3
+            if role == "usuario" and not area_id:
+                return 3  # un usuario necesita un área asignada
 
             new_password = data_form.get("new_pass_user", "")
             if new_password:

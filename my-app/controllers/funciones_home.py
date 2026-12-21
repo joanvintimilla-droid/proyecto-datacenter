@@ -42,7 +42,8 @@ def lista_areasBD():
     with connectionBD() as connection:
         with connection.cursor(dictionary=True) as cursor:
             cursor.execute(
-                "SELECT id_area, nombre AS nombre_area FROM areas ORDER BY nombre"
+                "SELECT id_area, nombre AS nombre_area, activo "
+                "FROM areas ORDER BY nombre"
             )
             return cursor.fetchall()
 
@@ -154,12 +155,12 @@ def generarReporteExcel():
     return send_file(report_path, as_attachment=True)
 
 
-def guardarArea(area_name):
+def guardarArea(area_name, activo=1):
     with connectionBD() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO areas (nombre) VALUES (%s)",
-                (area_name,),
+                "INSERT INTO areas (nombre, activo) VALUES (%s, %s)",
+                (area_name, 1 if activo else 0),
             )
             cursor.execute(
                 """
@@ -173,12 +174,12 @@ def guardarArea(area_name):
             return cursor.rowcount
 
 
-def actualizarArea(area_id, area_name):
+def actualizarArea(area_id, area_name, activo=1):
     with connectionBD() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                "UPDATE areas SET nombre = %s WHERE id_area = %s",
-                (area_name, area_id),
+                "UPDATE areas SET nombre = %s, activo = %s WHERE id_area = %s",
+                (area_name, 1 if activo else 0, area_id),
             )
             if cursor.rowcount:
                 cursor.execute(
@@ -191,3 +192,49 @@ def actualizarArea(area_id, area_name):
                 )
             connection.commit()
             return cursor.rowcount
+
+
+def cambiarEstadoArea(area_id):
+    """Alterna activo/inactivo. Devuelve el nuevo estado o None si no existe."""
+    with connectionBD() as connection:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                "UPDATE areas SET activo = 1 - activo WHERE id_area = %s",
+                (area_id,),
+            )
+            if not cursor.rowcount:
+                return None
+            cursor.execute(
+                "SELECT activo FROM areas WHERE id_area = %s", (area_id,)
+            )
+            nuevo = cursor.fetchone()["activo"]
+            cursor.execute(
+                """
+                INSERT INTO registros
+                    (id_usuario, tipo_evento, tabla_afectada, descripcion)
+                VALUES (%s, 'update', 'areas', %s)
+                """,
+                (
+                    session["id"],
+                    "Área activada" if nuevo else "Área desactivada",
+                ),
+            )
+            connection.commit()
+            return nuevo
+
+
+def lista_usuarios_con_areaBD():
+    """Usuarios de rol 'usuario' con su área (para generar códigos)."""
+    with connectionBD() as connection:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                """
+                SELECT u.id_usuario, u.nombre, u.apellido, u.email, u.activo,
+                       a.nombre AS nombre_area, a.activo AS area_activa
+                FROM usuarios AS u
+                LEFT JOIN areas AS a ON a.id_area = u.id_area
+                WHERE u.rol = 'usuario'
+                ORDER BY u.nombre, u.apellido
+                """
+            )
+            return cursor.fetchall()

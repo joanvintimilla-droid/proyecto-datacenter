@@ -1,8 +1,12 @@
-from flask import flash, redirect, render_template, request, session, url_for
+import time
+
+from flask import flash, jsonify, redirect, render_template, request, session, url_for
 from mysql.connector import Error as MySQLError
 
 from app import app
 from conexion.conexionBD import connectionBD
+from controllers.funciones_areas import DURACION_ACCESO_SEGUNDOS
+from controllers.funciones_codigos import consumirCodigo, demasiadosIntentos
 from controllers.funciones_home import lista_areasBD, lista_rolesBD
 from controllers.funciones_login import (
     dataLoginSesion,
@@ -35,9 +39,12 @@ def _start_session(account):
     session["name"] = f"{account['nombre']} {account['apellido']}"
     session["email"] = account["email"]
     session["rol"] = account["rol"]
+    if account["rol"] == "usuario":
+        # La luz del área permanece encendida 1 minuto desde el acceso
+        session["acceso_hasta"] = int(time.time()) + DURACION_ACCESO_SEGUNDOS
 
 
-def _render_login():
+def _render_login(email=""):
     try:
         initial_setup = not existeAdministrador()
     except MySQLError as error:
@@ -46,12 +53,43 @@ def _render_login():
     return render_template(
         f"{PATH_URL_LOGIN}/base_login.html",
         initial_setup=initial_setup,
+        email=email,
     )
+
+
+@app.before_request
+def _verificar_fin_de_acceso():
+    """El acceso de un usuario dura 1 minuto desde que entra. Al terminar,
+    se cierra su sesión y debe pedir un código nuevo al administrador."""
+    if request.endpoint in (None, "static", "loginCliente", "estadoDeAcceso", "cerraSesion"):
+        return None
+    if not (session.get("conectado") and session.get("rol") == "usuario"):
+        return None
+    if int(time.time()) < session.get("acceso_hasta", 0):
+        return None
+
+    user_id = session.get("id")
+    try:
+        with connectionBD() as connection:
+            with connection.cursor() as cursor:
+                _record_event(cursor, user_id, "logout", "Fin del acceso (venció el tiempo)")
+                connection.commit()
+    except MySQLError as error:
+        app.logger.error("No se pudo registrar el fin del acceso: %s", error)
+    session.clear()
+    # El aviso se guarda en ambos casos: así se ve en el login aunque
+    # quien detecte el fin del acceso sea la consulta automática de datos.
+    flash("tu acceso terminó. Pide un código nuevo al administrador.", "error")
+    if request.path.endswith("/datos"):
+        return jsonify(error="Tu acceso terminó.", expirado=True), 401
+    return redirect(url_for("inicio"))
 
 
 @app.route("/", methods=["GET"])
 def inicio():
     if session.get("conectado"):
+        if session.get("rol") == "usuario":
+            return redirect(url_for("miArea"))
         return render_template(
             "public/base_cpanel.html", dataLogin=dataLoginSesion()
         )
@@ -121,6 +159,9 @@ def cpanelRegisterUserBD():
             return redirect(url_for("inicio"))
 
         role = "admin" if bootstrap else request.form.get("selectRol", "usuario")
+        if role == "usuario" and not request.form.get("selectArea"):
+            flash("Un usuario debe tener un área asignada.", "error")
+            return redirect(url_for("cpanelRegisterUser"))
         result = recibeInsertRegisterUser(
             request.form.get("email", "").strip().lower(),
             request.form.get("name", "").strip(),
@@ -174,7 +215,7 @@ def actualizarPerfil(id):
     elif respuesta == "forbidden":
         flash("No tienes permiso para actualizar este perfil.", "error")
     else:
-        flash("Revisa los datos del perfil.", "error")
+        flash("Revisa los datos del perfil (un usuario debe tener un área).", "error")
     return redirect(url_for("perfil", id=id))
 
 
@@ -187,30 +228,41 @@ def loginCliente():
 
     email = request.form.get("email", "").strip().lower()
     password = request.form.get("pass_user", "")
+    code = request.form.get("codigo_temporal", "").strip()
     if not email or not password:
         flash("Ingresa tu correo y contraseña.", "error")
-        return _render_login()
+        return _render_login(email)
 
     try:
         with connectionBD() as connection:
             with connection.cursor(dictionary=True) as cursor:
                 cursor.execute(
                     """
-                    SELECT id_usuario, nombre, apellido, email, password_hash,
-                           rol, activo
-                    FROM usuarios
-                    WHERE email = %s
+                    SELECT u.id_usuario, u.nombre, u.apellido, u.email,
+                           u.password_hash, u.rol, u.activo, u.id_area,
+                           a.activo AS area_activa
+                    FROM usuarios AS u
+                    LEFT JOIN areas AS a ON a.id_area = u.id_area
+                    WHERE u.email = %s
                     LIMIT 1
                     """,
                     (email,),
                 )
                 account = cursor.fetchone()
+
+                if account and demasiadosIntentos(cursor, account["id_usuario"]):
+                    flash(
+                        "Demasiados intentos fallidos. Espera unos minutos "
+                        "e inténtalo de nuevo.",
+                        "error",
+                    )
+                    return _render_login(email)
+
                 valid_password = bool(
                     account
                     and account["activo"]
                     and verificarPassword(account["password_hash"], password)
                 )
-
                 if not valid_password:
                     _record_event(
                         cursor,
@@ -219,38 +271,32 @@ def loginCliente():
                         "Correo o contraseña incorrectos",
                     )
                     connection.commit()
-                    flash("Correo o contraseña incorrectos.", "error")
-                    return _render_login()
+                    flash("Correo, contraseña o código incorrectos.", "error")
+                    return _render_login(email)
 
                 if account["rol"] == "usuario":
-                    if not app.config["OTP_LOCAL_TEST"]:
-                        flash(
-                            "El envío de códigos OTP no está configurado. "
-                            "Activa OTP_LOCAL_TEST solo para pruebas locales.",
-                            "error",
+                    # El usuario necesita un área activa Y el código temporal
+                    motivo = None
+                    if not account["id_area"]:
+                        motivo = "No tienes un área asignada."
+                    elif not account["area_activa"]:
+                        motivo = "Tu área está inactiva."
+                    elif not consumirCodigo(account["id_usuario"], code):
+                        motivo = (
+                            "El código temporal es incorrecto, ya se usó o "
+                            "expiró. Pide uno nuevo al administrador."
                         )
-                        return _render_login()
-
-                    cursor.callproc(
-                        "sp_generar_codigo", (account["id_usuario"],)
-                    )
-                    test_code = None
-                    for result in cursor.stored_results():
-                        row = result.fetchone()
-                        if row:
-                            test_code = row.get("codigo")
-                    if not test_code:
-                        raise RuntimeError(
-                            "sp_generar_codigo no devolvió el código creado."
+                    if motivo:
+                        _record_event(
+                            cursor,
+                            account["id_usuario"],
+                            "login_fallido",
+                            motivo[:200],
                         )
-                    connection.commit()
-
-                    session.clear()
-                    session["otp_pending_user_id"] = account["id_usuario"]
-                    session["otp_test_code"] = test_code
-                    return redirect(url_for("verificarCodigo"))
-
-                if account["rol"] != "admin":
+                        connection.commit()
+                        flash(motivo, "error")
+                        return _render_login(email)
+                elif account["rol"] != "admin":
                     _record_event(
                         cursor,
                         account["id_usuario"],
@@ -259,85 +305,23 @@ def loginCliente():
                     )
                     connection.commit()
                     flash("La cuenta no tiene un rol válido.", "error")
-                    return _render_login()
+                    return _render_login(email)
 
                 _record_event(
                     cursor,
                     account["id_usuario"],
                     "login_exitoso",
-                    "Ingreso de administrador",
+                    "Ingreso de administrador"
+                    if account["rol"] == "admin"
+                    else "Ingreso de usuario con código temporal",
                 )
                 connection.commit()
                 _start_session(account)
                 return redirect(url_for("inicio"))
-    except (MySQLError, RuntimeError) as error:
+    except MySQLError as error:
         app.logger.error("No se pudo completar el inicio de sesión: %s", error)
         flash("No se pudo completar el inicio de sesión. Revisa la conexión y vuelve a intentar.", "error")
-        return _render_login()
-
-
-@app.route("/verify-code", methods=["GET", "POST"])
-def verificarCodigo():
-    user_id = session.get("otp_pending_user_id")
-    if not user_id:
-        return redirect(url_for("inicio"))
-    if not app.config["OTP_LOCAL_TEST"]:
-        session.clear()
-        flash("La verificación OTP local está desactivada.", "error")
-        return redirect(url_for("inicio"))
-    if request.method == "GET":
-        return render_template(
-            f"{PATH_URL_LOGIN}/auth_otp.html",
-            test_code=session.get("otp_test_code"),
-        )
-
-    code = request.form.get("code", "")
-    if len(code) != 6 or not code.isdigit():
-        flash("El código debe tener exactamente 6 dígitos.", "error")
-        return render_template(
-            f"{PATH_URL_LOGIN}/auth_otp.html",
-            test_code=session.get("otp_test_code"),
-        )
-
-    try:
-        with connectionBD() as connection:
-            with connection.cursor(dictionary=True) as cursor:
-                cursor.execute(
-                    """
-                    SELECT id_usuario, nombre, apellido, email, rol, activo
-                    FROM usuarios
-                    WHERE id_usuario = %s
-                    """,
-                    (user_id,),
-                )
-                account = cursor.fetchone()
-                if not account or not account["activo"]:
-                    session.clear()
-                    flash("La cuenta no está activa.", "error")
-                    return redirect(url_for("inicio"))
-
-                result = cursor.callproc(
-                    "sp_validar_codigo",
-                    (user_id, code, request.remote_addr or "", 0),
-                )
-                if int(result[3]) == 1:
-                    connection.commit()
-                    _start_session(account)
-                    return redirect(url_for("inicio"))
-
-                connection.commit()
-                flash("El código es incorrecto, ya se usó o expiró.", "error")
-                return render_template(
-                    f"{PATH_URL_LOGIN}/auth_otp.html",
-                    test_code=session.get("otp_test_code"),
-                )
-    except MySQLError as error:
-        app.logger.error("No se pudo validar el código OTP: %s", error)
-        flash("No se pudo validar el código. Inténtalo otra vez.", "error")
-        return render_template(
-            f"{PATH_URL_LOGIN}/auth_otp.html",
-            test_code=session.get("otp_test_code"),
-        )
+        return _render_login(email)
 
 
 @app.route("/closed-session", methods=["GET"])

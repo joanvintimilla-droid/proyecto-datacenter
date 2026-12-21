@@ -1,4 +1,4 @@
-# Sistema de gestión escolar
+# Sistema Web del Datacenter
 
 Aplicación Flask conectada a MySQL en Google Cloud SQL. Usa las tablas `areas`, `usuarios`, `generar_codigo` y `registros`.
 
@@ -22,7 +22,17 @@ Aplicación Flask conectada a MySQL en Google Cloud SQL. Usa las tablas `areas`,
 4. Abre <http://127.0.0.1:5000/>.
 5. Si todavía no hay una cuenta con rol `admin`, el enlace de configuración permite crear el primer administrador. Mantén la aplicación accesible solo desde tu equipo hasta completar ese paso.
 
-La app usa el procedimiento `sp_generar_codigo` y `sp_validar_codigo` para los usuarios de rol `usuario`. Como aún no hay envío por correo, `OTP_LOCAL_TEST=true` muestra el código solo para pruebas locales; déjalo en `false` en cualquier despliegue público. El envío seguro por correo debe configurarse antes de habilitar usuarios normales en producción.
+## Base de datos
+
+Antes de ejecutar por primera vez (y una sola vez por base), corre `migracion_datacenter.sql` en MySQL Workbench: agrega `areas.activo`, cambia el código temporal a 4 dígitos y crea las 4 áreas de ejemplo.
+
+## Cómo funciona el acceso
+
+1. El **administrador** crea áreas (activas/inactivas) y usuarios; cada usuario tiene **una sola área**.
+2. En **Generar Código** el administrador genera para un usuario un código de **4 dígitos, válido 1 minuto y de un solo uso**.
+3. El usuario inicia sesión con **correo + clave + código temporal**. El foquito del login está verde si ese correo puede entrar en este momento y rojo si no (sin código vigente, código vencido, área inactiva, etc.). Los administradores no necesitan código.
+4. Al entrar, el usuario va directo a **su área** y no puede abrir ninguna otra. Una luz verde se mantiene 1 minuto y luego se apaga.
+5. Tras 5 intentos fallidos en 5 minutos, la cuenta se bloquea temporalmente.
 
 ## Variables de entorno
 
@@ -34,6 +44,5 @@ La app usa el procedimiento `sp_generar_codigo` y `sp_validar_codigo` para los u
 | `DB_PASSWORD` | Sin valor; configúralo en `.env` |
 | `DB_NAME` | `escuela` |
 | `FLASK_SECRET_KEY` | Se genera una clave temporal si no se configura |
-| `OTP_LOCAL_TEST` | `false` |
 
 No publiques credenciales, archivos `.env`, fotos de empleados ni reportes con datos personales.

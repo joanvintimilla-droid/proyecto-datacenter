@@ -19,6 +19,14 @@
 
   <div class="menu-inner-shadow"></div>
   <ul class="menu-inner py-5">
+    {% if dataLogin.rol == 'usuario' %}
+    <li class="menu-item {% if request.path.startswith('/area/') %} active{% endif %}">
+      <a href="{{ url_for('miArea') }}" class="menu-link">
+        <i class="menu-icon bi bi-hdd-rack-fill"></i>
+        <div>Mi Área</div>
+      </a>
+    </li>
+    {% endif %}
     <li
       class="menu-item {% if request.path == '/reporte-accesos' %} active{%endif%}"
     >
@@ -34,6 +42,15 @@
       <a href="/lista-de-areas" class="menu-link">
         <i class="menu-icon bi bi-person-lines-fill"></i>
         <div data-i18n="Boxicons">Lista de Áreas</div>
+      </a>
+    </li>
+    {%endif%} {% if dataLogin.rol == 'admin' %}
+    <li
+      class="menu-item {% if request.path == '/generar-codigo' %} active{% endif %}"
+    >
+      <a href="{{ url_for('paginaGenerarCodigo') }}" class="menu-link">
+        <i class="menu-icon bi bi-key-fill"></i>
+        <div>Generar Código</div>
       </a>
     </li>
     {%endif%} {% if dataLogin.rol == 'admin' %}

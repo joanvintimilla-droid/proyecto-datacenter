@@ -1,0 +1,77 @@
+{% extends 'public/base_cpanel.html' %}
+{% block title %}{{ area.nombre_area }}{% endblock %}
+
+{% block body %}
+<div class="card mb-4" style="border-radius: 0px !important">
+  <div class="card-body d-flex flex-wrap justify-content-between align-items-center">
+    <div>
+      <h3 class="mb-1">
+        {% block icono %}<i class="bi bi-hdd-rack-fill"></i>{% endblock %}
+        Área: {{ area.nombre_area }}
+        {% if area.activo %}
+        <span class="badge bg-success ms-2">Activa</span>
+        {% else %}
+        <span class="badge bg-danger ms-2">Inactiva</span>
+        {% endif %}
+      </h3>
+      <div class="text-muted">{{ area.descripcion or 'Panel de la sala del datacenter' }}</div>
+    </div>
+    <!-- Luz de acceso: 1 minuto encendida y luego se apaga -->
+    <div class="text-center">
+      <span id="foco" class="foco foco-lg foco-rojo"></span>
+      <div id="focoTexto" class="small fw-semibold mt-1"></div>
+    </div>
+  </div>
+</div>
+
+{% block contenido %}{% endblock %}
+{% endblock %}
+
+{% block customJS %}
+<script>
+  var AREA_ID = {{ area.id_area }};
+  var SEGUNDOS_RESTANTES = {{ segundos_restantes if segundos_restantes is not none else 'null' }};
+
+  // ---- Luz de acceso -------------------------------------------------
+  (function () {
+    var foco = document.getElementById("foco");
+    var texto = document.getElementById("focoTexto");
+    if (SEGUNDOS_RESTANTES === null) {           // administrador
+      foco.className = "foco foco-lg foco-verde";
+      texto.textContent = "Modo administrador";
+      return;
+    }
+    var restante = SEGUNDOS_RESTANTES;
+    function pintar() {
+      if (restante > 0) {
+        foco.className = "foco foco-lg foco-verde";
+        texto.textContent = "Acceso concedido: " + restante + " s";
+      } else {
+        foco.className = "foco foco-lg foco-rojo";
+        texto.textContent = "Fin del acceso";
+        clearInterval(t);
+        setTimeout(function () { window.location.href = "/"; }, 2000);
+      }
+    }
+    var t = setInterval(function () { restante -= 1; pintar(); }, 1000);
+    pintar();
+  })();
+
+  // ---- Actualización periódica de los datos simulados --------------------
+  function iniciarActualizacion(pintar, ms) {
+    setInterval(function () {
+      fetch("/area/" + AREA_ID + "/datos")
+        .then(function (r) {
+          if (r.status === 401) { window.location.href = "/"; return null; }
+          return r.ok ? r.json() : null;
+        })
+        .then(function (d) { if (d) pintar(d); });
+    }, ms || 3000);
+  }
+
+  function claseNivel(valor, medio, alto) {
+    return valor >= alto ? "bg-danger" : valor >= medio ? "bg-warning" : "bg-success";
+  }
+</script>
+{% block areaJS %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends 'public/areas/base_area.html' %}
+{% block icono %}<i class="bi bi-server"></i>{% endblock %}
+{% block contenido %}
+<div class="card"><div class="card-body">
+  <h5 class="mb-3">Servidores y racks</h5>
+  <div class="table-responsive">
+    <table class="table table-hover">
+      <thead><tr style="background-color:#ddd">
+        <th>Servidor</th><th>Rack</th><th>Estado</th><th>CPU</th><th>RAM</th>
+      </tr></thead>
+      <tbody id="filas"></tbody>
+    </table>
+  </div>
+</div></div>
+{% endblock %}
+{% block areaJS %}
+<script>
+  function barra(v) {
+    return '<div class="progress" style="height:14px;min-width:120px"><div class="progress-bar ' +
+      claseNivel(v, 60, 85) + '" style="width:' + v + '%">' + v + "%</div></div>";
+  }
+  function pintar(d) {
+    var html = "";
+    d.servidores.forEach(function (s) {
+      var ok = s.estado === "En línea";
+      html += "<tr><td><strong>" + s.nombre + "</strong></td><td>" + s.rack + "</td><td>" +
+        '<span class="badge ' + (ok ? "bg-success" : "bg-danger") + '">' + s.estado + "</span></td><td>" +
+        (ok ? barra(s.cpu) : "—") + "</td><td>" + (ok ? barra(s.ram) : "—") + "</td></tr>";
+    });
+    document.getElementById("filas").innerHTML = html;
+  }
+  pintar({{ datos|tojson }});
+  iniciarActualizacion(pintar, 4000);
+</script>
+{% endblock %}

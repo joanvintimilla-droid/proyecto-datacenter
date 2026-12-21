@@ -1,0 +1,50 @@
+{% extends 'public/areas/base_area.html' %}
+{% block icono %}<i class="bi bi-display"></i>{% endblock %}
+{% block contenido %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card"><div class="card-body text-center">
+    <div class="text-muted">Temperatura</div>
+    <h2 id="temp" class="mb-0">--</h2></div></div></div>
+  <div class="col-md-3"><div class="card"><div class="card-body text-center">
+    <div class="text-muted">Humedad</div>
+    <h2 id="hum" class="mb-0">--</h2></div></div></div>
+  <div class="col-md-3"><div class="card"><div class="card-body text-center">
+    <div class="text-muted">Alertas activas</div>
+    <h2 id="alertas" class="mb-0">--</h2></div></div></div>
+  <div class="col-md-3"><div class="card"><div class="card-body text-center">
+    <div class="text-muted">Puertas</div>
+    <h2 id="puertas" class="mb-0">--</h2></div></div></div>
+</div>
+<div class="card"><div class="card-body">
+  <h5>Temperatura de la sala (en vivo)</h5>
+  <div id="grafica"></div>
+</div></div>
+{% endblock %}
+{% block areaJS %}
+<script src="{{ url_for('static', filename='assets/vendor/libs/apex-charts/apexcharts.js') }}"></script>
+<script>
+  var puntos = [];
+  var grafica = new ApexCharts(document.getElementById("grafica"), {
+    chart: { type: "line", height: 280, animations: { enabled: false } },
+    series: [{ name: "°C", data: [] }],
+    stroke: { curve: "smooth" },
+    yaxis: { min: 15, max: 35 },
+    xaxis: { labels: { show: false } },
+  });
+  grafica.render();
+
+  function pintar(d) {
+    document.getElementById("temp").textContent = d.temperatura + " °C";
+    document.getElementById("hum").textContent = d.humedad + " %";
+    var a = document.getElementById("alertas");
+    a.textContent = d.alertas;
+    a.className = "mb-0 " + (d.alertas ? "text-danger" : "text-success");
+    document.getElementById("puertas").textContent = d.puertas;
+    puntos.push(d.temperatura);
+    if (puntos.length > 20) puntos.shift();
+    grafica.updateSeries([{ name: "°C", data: puntos }]);
+  }
+  pintar({{ datos|tojson }});
+  iniciarActualizacion(pintar, 3000);
+</script>
+{% endblock %}

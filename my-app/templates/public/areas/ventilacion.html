@@ -1,0 +1,41 @@
+{% extends 'public/areas/base_area.html' %}
+{% block icono %}<i class="bi bi-fan"></i>{% endblock %}
+{% block contenido %}
+<div class="row g-3">
+  <div class="col-md-7"><div class="card"><div class="card-body">
+    <h5 class="mb-3">Ventiladores</h5>
+    <div class="table-responsive"><table class="table table-hover">
+      <thead><tr style="background-color:#ddd"><th>Equipo</th><th>Velocidad</th><th>Estado</th></tr></thead>
+      <tbody id="ventiladores"></tbody>
+    </table></div>
+  </div></div></div>
+  <div class="col-md-5"><div class="card"><div class="card-body">
+    <h5 class="mb-3">Temperatura por zona</h5>
+    <div id="zonas"></div>
+  </div></div></div>
+</div>
+{% endblock %}
+{% block areaJS %}
+<script>
+  function pintar(d) {
+    var v = "";
+    d.ventiladores.forEach(function (x) {
+      v += "<tr><td><strong>" + x.nombre + "</strong></td><td>" + x.rpm + " RPM</td><td>" +
+        '<span class="badge ' + (x.estado === "Normal" ? "bg-success" : "bg-warning") + '">' +
+        x.estado + "</span></td></tr>";
+    });
+    document.getElementById("ventiladores").innerHTML = v;
+    var z = "";
+    d.zonas.forEach(function (x) {
+      var pct = Math.min(100, Math.round(((x.temp - 15) / 20) * 100));
+      z += '<div class="mb-3"><div class="d-flex justify-content-between"><strong>' + x.zona +
+        "</strong><span>" + x.temp + " °C</span></div>" +
+        '<div class="progress" style="height:14px"><div class="progress-bar ' +
+        claseNivel(x.temp, 25, 27) + '" style="width:' + pct + '%"></div></div></div>';
+    });
+    document.getElementById("zonas").innerHTML = z;
+  }
+  pintar({{ datos|tojson }});
+  iniciarActualizacion(pintar, 4000);
+</script>
+{% endblock %}
