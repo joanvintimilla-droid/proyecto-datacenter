@@ -1,39 +1,50 @@
 {% extends 'public/areas/base_area.html' %}
 {% block icono %}<i class="bi bi-fan"></i>{% endblock %}
 {% block contenido %}
+<style>
+.dc-fan{font-size:72px;line-height:1;color:var(--v);display:inline-block;margin:6px;border:4px solid var(--c);border-radius:50%;padding:12px;box-shadow:0 0 18px var(--c)}
+.dc-fan i{display:block;animation:giro linear infinite}
+.dc-fan i:before{display:block}
+@keyframes giro{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.dc-fan i{animation:none}}
+</style>
 <div class="row g-3">
-  <div class="col-md-7"><div class="card"><div class="card-body">
-    <h5 class="mb-3">Ventiladores</h5>
-    <div class="table-responsive"><table class="table table-hover">
-      <thead><tr style="background-color:#ddd"><th>Equipo</th><th>Velocidad</th><th>Estado</th></tr></thead>
-      <tbody id="ventiladores"></tbody>
-    </table></div>
-  </div></div></div>
-  <div class="col-md-5"><div class="card"><div class="card-body">
-    <h5 class="mb-3">Temperatura por zona</h5>
-    <div id="zonas"></div>
-  </div></div></div>
+<div class="col-lg-7"><div class="card"><div class="card-body"><h5>Ventiladores</h5><div class="row text-center g-3" id="ventiladores"></div></div></div></div>
+<div class="col-lg-5"><div class="card"><div class="card-body"><h5>Temperatura por zona</h5><div id="grafica"></div></div></div></div>
 </div>
 {% endblock %}
 {% block areaJS %}
+<script src="{{ url_for('static', filename='assets/vendor/libs/apex-charts/apexcharts.js') }}"></script>
 <script>
+  var $ = function (id) { return document.getElementById(id); };
+  var grafica = new ApexCharts($("grafica"), {
+    chart: { type: "bar", height: 320, toolbar: { show: false } }, series: [],
+    plotOptions: { bar: { horizontal: true, distributed: true, borderRadius: 8, barHeight: "55%" } },
+    legend: { show: false }, dataLabels: { formatter: function (v) { return v + " °C"; } },
+    xaxis: { min: 0, max: 35 }, grid: { borderColor: "#e5def8" }
+  });
+  grafica.render();
   function pintar(d) {
-    var v = "";
-    d.ventiladores.forEach(function (x) {
-      v += "<tr><td><strong>" + x.nombre + "</strong></td><td>" + x.rpm + " RPM</td><td>" +
-        '<span class="badge ' + (x.estado === "Normal" ? "bg-success" : "bg-warning") + '">' +
-        x.estado + "</span></td></tr>";
+    if (!$("ventiladores").children.length) {
+      $("ventiladores").innerHTML = d.ventiladores.map(function (x, i) {
+        return '<div class="col-6"><div id="f' + i + '"><i class="bi bi-fan"></i></div><div><strong>' + x.nombre +
+          '</strong></div><div class="dc-num" id="r' + i + '"></div><span id="s' + i + '"></span></div>';
+      }).join("");
+    }
+    d.ventiladores.forEach(function (x, i) {
+      var ok = x.estado === "Normal";
+      $("f" + i).className = "dc-fan " + (ok ? "ok" : "wa");
+      var seg = (3000 / x.rpm).toFixed(1) + "s", aspa = $("f" + i).firstChild;
+      if (aspa.style.animationDuration !== seg) aspa.style.animationDuration = seg;
+      $("r" + i).textContent = x.rpm + " RPM";
+      $("s" + i).textContent = x.estado;
+      $("s" + i).className = "badge " + (ok ? "bg-success" : "bg-warning");
     });
-    document.getElementById("ventiladores").innerHTML = v;
-    var z = "";
-    d.zonas.forEach(function (x) {
-      var pct = Math.min(100, Math.round(((x.temp - 15) / 20) * 100));
-      z += '<div class="mb-3"><div class="d-flex justify-content-between"><strong>' + x.zona +
-        "</strong><span>" + x.temp + " °C</span></div>" +
-        '<div class="progress" style="height:14px"><div class="progress-bar ' +
-        claseNivel(x.temp, 25, 27) + '" style="width:' + pct + '%"></div></div></div>';
+    grafica.updateOptions({
+      colors: d.zonas.map(function (x) { return x.temp >= 27 ? "#ef5b6b" : x.temp >= 25 ? "#f5a83d" : "#35c98a"; }),
+      xaxis: { categories: d.zonas.map(function (x) { return x.zona; }) },
+      series: [{ name: "°C", data: d.zonas.map(function (x) { return x.temp; }) }]
     });
-    document.getElementById("zonas").innerHTML = z;
   }
   pintar({{ datos|tojson }});
   iniciarActualizacion(pintar, 4000);
