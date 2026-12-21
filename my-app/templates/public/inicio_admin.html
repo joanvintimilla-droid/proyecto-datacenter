@@ -1,0 +1,89 @@
+{% extends 'public/base_cpanel.html' %}
+{% block title %}Inicio{% endblock %}
+{% block body %}
+<style>
+.ini{--v:#7c5cd6;--vd:#3d2c78;--l:#e5def8}
+.ini h2,.ini h5,.ini .num{color:var(--vd)}
+.ini-hero{background:linear-gradient(var(--l) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,var(--l) 1px,transparent 1px) 0 0/22px 22px,#f4f1fd;border:1px solid #cfc3f1;border-left:6px solid var(--v);border-radius:14px;padding:26px}
+.ini .card{border:1px solid #d8cef5;border-radius:14px;box-shadow:0 6px 20px #7c5cd61f;height:100%}
+.ini .num{font-size:2.4rem;font-weight:700}
+.ini-sala{display:block;text-decoration:none;text-align:center;padding:22px 10px}
+.ini-sala i{font-size:2.6rem;color:var(--v)}
+.ini-sala:hover,.ini-sala:focus-visible{background:var(--l);border-radius:14px}
+</style>
+<div class="ini">
+  <div class="ini-hero mb-3 text-center">
+    <h2 class="mb-1"><i class="bi bi-cpu"></i> Centro de control</h2>
+    <div class="text-muted">Bienvenido, administrador</div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    {% for titulo, valor in [('Áreas registradas', areas|length), ('Áreas activas', areas|selectattr('activo')|list|length), ('Usuarios registrados', usuarios|length)] %}
+    <div class="col-md-4"><div class="card"><div class="card-body text-center">
+      <div class="text-muted">{{ titulo }}</div><div class="num">{{ valor }}</div>
+    </div></div></div>
+    {% endfor %}
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-5"><div class="card"><div class="card-body"><h5>Estado de las áreas</h5><div id="gEstado"></div></div></div></div>
+    <div class="col-lg-7"><div class="card"><div class="card-body"><h5>Usuarios por área</h5><div id="gUsuarios"></div></div></div></div>
+  </div>
+
+  <h5>Salas del datacenter</h5>
+  <div class="row g-3 mb-3">
+    {% set iconos = {'baterias':'battery-charging','baterías':'battery-charging','monitoreo':'display','servidores':'server','ventilacion':'fan','ventilación':'fan'} %}
+    {% for a in areas %}
+    <div class="col-6 col-lg-3"><div class="card">
+      <a class="ini-sala" href="{{ url_for('verArea', id_area=a.id_area) }}">
+        <i class="bi bi-{{ iconos.get(a.nombre_area|lower, 'hdd-rack') }}"></i>
+        <h5 class="my-2">{{ a.nombre_area }}</h5>
+        <span class="badge {{ 'bg-success' if a.activo else 'bg-danger' }}">{{ 'Activa' if a.activo else 'Inactiva' }}</span>
+      </a>
+    </div></div>
+    {% else %}
+    <div class="col-12 text-muted">Aún no hay áreas. Créalas en Lista de Áreas.</div>
+    {% endfor %}
+  </div>
+
+  <div class="card"><div class="card-body">
+    <h5>Actividad reciente</h5>
+    <div class="table-responsive"><table class="table table-hover mb-0">
+      <thead><tr><th>Usuario</th><th>Evento</th><th>Detalle</th><th>Fecha</th></tr></thead>
+      <tbody>
+        {% for r in registros %}
+        <tr><td>{{ r.email or '—' }}</td><td>{{ r.tipo_evento }}</td><td>{{ r.descripcion }}</td><td>{{ r.fecha_hora }}</td></tr>
+        {% else %}
+        <tr><td colspan="4" class="text-muted">Todavía no hay actividad registrada.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </div></div>
+</div>
+{% endblock %}
+
+{% block customJS %}
+<script src="{{ url_for('static', filename='assets/vendor/libs/apex-charts/apexcharts.js') }}"></script>
+<script>
+(function () {
+  var activas = {{ areas|selectattr('activo')|list|length }}, total = {{ areas|length }};
+  new ApexCharts(document.getElementById("gEstado"), {
+    chart: { type: "donut", height: 280 },
+    series: [activas, total - activas], labels: ["Activas", "Inactivas"],
+    colors: ["#7c5cd6", "#f5a83d"], legend: { position: "bottom" },
+    noData: { text: "Sin áreas todavía" },
+    plotOptions: { pie: { donut: { size: "68%", labels: { show: true, total: { show: true, label: "Áreas" } } } } }
+  }).render();
+
+  var nombres = [{% for a in areas %}{{ a.nombre_area|tojson }},{% endfor %}];
+  var cuentas = [{% for a in areas %}{{ usuarios|selectattr('id_area', 'equalto', a.id_area)|list|length }},{% endfor %}];
+  new ApexCharts(document.getElementById("gUsuarios"), {
+    chart: { type: "bar", height: 280, toolbar: { show: false } },
+    series: [{ name: "Usuarios", data: cuentas }], xaxis: { categories: nombres },
+    yaxis: { labels: { formatter: function (v) { return Math.round(v); } } },
+    colors: ["#7c5cd6"], plotOptions: { bar: { borderRadius: 8, columnWidth: "45%" } },
+    grid: { borderColor: "#e5def8" }, noData: { text: "Sin datos todavía" }
+  }).render();
+})();
+</script>
+{% endblock %}

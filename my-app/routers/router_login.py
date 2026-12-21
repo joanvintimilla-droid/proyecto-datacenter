@@ -7,7 +7,13 @@ from app import app
 from conexion.conexionBD import connectionBD
 from controllers.funciones_areas import DURACION_ACCESO_SEGUNDOS
 from controllers.funciones_codigos import consumirCodigo, demasiadosIntentos
-from controllers.funciones_home import lista_areasBD, lista_rolesBD
+# from controllers.funciones_home import lista_areasBD, lista_rolesBD
+from controllers.funciones_home import (
+    dataReportes,
+    lista_areasBD,
+    lista_rolesBD,
+    lista_usuariosBD,
+)
 from controllers.funciones_login import (
     dataLoginSesion,
     existeAdministrador,
@@ -85,13 +91,28 @@ def _verificar_fin_de_acceso():
     return redirect(url_for("inicio"))
 
 
+#@app.route("/", methods=["GET"])
+#def inicio():
+#    if session.get("conectado"):
+#       if session.get("rol") == "usuario":
+#           return redirect(url_for("miArea"))
+#       return render_template(
+#           "public/base_cpanel.html", dataLogin=dataLoginSesion()
+#       )
+#    return _render_login()
+
+ #Cambio  
 @app.route("/", methods=["GET"])
 def inicio():
     if session.get("conectado"):
         if session.get("rol") == "usuario":
             return redirect(url_for("miArea"))
         return render_template(
-            "public/base_cpanel.html", dataLogin=dataLoginSesion()
+            "public/inicio_admin.html",
+            dataLogin=dataLoginSesion(),
+            areas=lista_areasBD(),
+            usuarios=lista_usuariosBD(),
+            registros=dataReportes()[:5],
         )
     return _render_login()
 
