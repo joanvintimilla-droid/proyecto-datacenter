@@ -1,0 +1,205 @@
+/* =====================================================================
+   Login "cute" · DATA CENTER
+   Mismo estilo pastel (lila + celeste) que el panel interno.
+   Todo está dentro de body.login-cute, así que no afecta al resto.
+   ===================================================================== */
+
+body.login-cute {
+  background:
+    radial-gradient(1100px 560px at 8% -8%, #efe8ff 0%, rgba(239, 232, 255, 0) 62%),
+    radial-gradient(900px 520px at 100% 108%, #dcecff 0%, rgba(220, 236, 255, 0) 62%),
+    #faf8ff !important;
+  min-height: 100vh;
+  font-family: "Public Sans", "Open Sans", sans-serif;
+}
+
+/* nubes de color suaves detrás de la tarjeta */
+body.login-cute .authentication-wrapper { position: relative; }
+body.login-cute .authentication-wrapper::before,
+body.login-cute .authentication-wrapper::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(46px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+body.login-cute .authentication-wrapper::before {
+  width: 320px; height: 320px; left: 8%; top: 12%;
+  background: #d9d2f7;
+}
+body.login-cute .authentication-wrapper::after {
+  width: 300px; height: 300px; right: 9%; bottom: 8%;
+  background: #bfe0fb;
+}
+body.login-cute .authentication-inner { position: relative; z-index: 1; max-width: 420px; }
+
+/* quita los puntitos y cuadros de la plantilla original */
+body.login-cute .authentication-wrapper.authentication-basic .authentication-inner:before,
+body.login-cute .authentication-wrapper.authentication-basic .authentication-inner:after {
+  display: none !important;
+}
+
+/* ---------- tarjeta ---------- */
+body.login-cute .card {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #ebe7fa;
+  border-radius: 28px;
+  box-shadow: 0 26px 60px -20px rgba(123, 111, 196, 0.32),
+              0 4px 14px rgba(123, 111, 196, 0.08);
+}
+body.login-cute .card-body { padding: 1.9rem 2rem 1.7rem; }
+
+/* ---------- lechuza ---------- */
+.login-brand { text-align: center; margin-bottom: 0.2rem; }
+.login-brand img {
+  width: 220px;
+  max-width: 82%;
+  height: auto;
+  display: inline-block;
+  animation: owlFloat 4.6s ease-in-out infinite;
+  filter: drop-shadow(0 10px 14px rgba(90, 140, 230, 0.25));
+}
+@keyframes owlFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+
+.login-title {
+  text-align: center;
+  color: #3f3578;
+  font-weight: 700;
+  font-size: 1.4rem;
+  margin: 0.3rem 0 0.15rem;
+}
+.login-sub {
+  text-align: center;
+  color: #8a84b3;
+  font-size: 0.86rem;
+  margin: 0 0 1.4rem;
+}
+body.login-cute h3 { color: #3f3578; }
+
+/* ---------- campos ---------- */
+body.login-cute .form-label {
+  color: #5b5399;
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 0.4rem;
+}
+body.login-cute .form-control,
+body.login-cute .form-select,
+body.login-cute .input-group-text {
+  background-color: #fcfbff;
+  border: 1.5px solid #e4def9;
+  color: #3f3578;
+  min-height: 46px;
+  border-radius: 14px;
+}
+body.login-cute .input-group-text { color: #9a8fd8; font-size: 1.15rem; }
+body.login-cute .form-control::placeholder { color: #b4aed6; }
+
+/* esquinas redondas del grupo completo (icono + campo + ojito) */
+body.login-cute .input-group > :first-child:not(:only-child) { border-radius: 14px 0 0 14px !important; }
+body.login-cute .input-group > :last-child:not(:only-child)  { border-radius: 0 14px 14px 0 !important; }
+body.login-cute .input-group > :not(:first-child):not(:last-child) { border-radius: 0 !important; }
+
+/* foco lila en vez del verde de la plantilla */
+body.login-cute .form-control:focus,
+body.login-cute .form-select:focus {
+  border-color: #b8aee8;
+  background-color: #fff;
+  box-shadow: 0 0 0 0.22rem rgba(184, 174, 232, 0.28);
+}
+body.login-cute .input-group:focus-within {
+  border-radius: 14px;
+  box-shadow: 0 0 0 0.22rem rgba(184, 174, 232, 0.28);
+}
+body.login-cute .input-group:focus-within .form-control,
+body.login-cute .input-group:focus-within .input-group-text {
+  border-color: #b8aee8;
+  box-shadow: none;
+}
+body.login-cute .form-text { color: #9a94bf; font-size: 0.76rem; }
+
+/* campo del código: 4 dígitos bien separados */
+body.login-cute .codigo-input {
+  text-align: center;
+  letter-spacing: 0.7em;
+  padding-left: 0.7em;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: #3f3578;
+}
+body.login-cute .codigo-input::placeholder {
+  letter-spacing: normal;
+  font-weight: 400;
+  font-size: 0.82rem;
+}
+
+/* ---------- foquito ---------- */
+body.login-cute .foco-wrap {
+  background: #f6f3ff;
+  border: 1px solid #ebe7fa;
+  border-radius: 999px;
+  padding: 0.18rem 0.35rem 0.18rem 0.75rem;
+}
+body.login-cute .foco-texto { color: #6c66a0; font-weight: 600; }
+
+/* ---------- botón ---------- */
+body.login-cute .btn-primary {
+  background: linear-gradient(135deg, #c6bcf6 0%, #a9d4f5 100%) !important;
+  border: 0 !important;
+  color: #2f2a55 !important;
+  border-radius: 999px;
+  padding: 0.8rem 1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 12px 24px -10px rgba(140, 125, 225, 0.6) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+body.login-cute .btn-primary:hover {
+  background: linear-gradient(135deg, #b8aee8 0%, #93c8f2 100%) !important;
+  transform: translateY(-2px);
+  box-shadow: 0 16px 28px -10px rgba(140, 125, 225, 0.7) !important;
+}
+body.login-cute .btn-primary:active { transform: translateY(0); }
+
+/* ---------- enlaces y pie ---------- */
+body.login-cute a { color: #7b6fc4; }
+body.login-cute a:hover { color: #5b5399; }
+.login-foot {
+  text-align: center;
+  color: #9a94bf;
+  font-size: 0.78rem;
+  margin: 1.1rem 0 0;
+}
+
+/* ---------- destellos decorativos ---------- */
+.sparkle {
+  position: absolute;
+  color: #c9bff5;
+  pointer-events: none;
+  user-select: none;
+  animation: twinkle 3.2s ease-in-out infinite;
+  z-index: 2;
+}
+.sparkle.s1 { top: -22px; left: -26px; font-size: 1.7rem; }
+.sparkle.s2 { top: 96px; right: -36px; font-size: 1.2rem; color: #a9d4f5; animation-delay: 0.8s; }
+.sparkle.s3 { bottom: 70px; left: -36px; font-size: 1rem; color: #a9d4f5; animation-delay: 1.4s; }
+.sparkle.s4 { bottom: -26px; right: 24px; font-size: 1.4rem; animation-delay: 2s; }
+@keyframes twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.85) rotate(0deg); }
+  50%      { opacity: 1;    transform: scale(1.15) rotate(12deg); }
+}
+
+@media (max-width: 480px) {
+  body.login-cute .card-body { padding: 1.5rem 1.3rem 1.4rem; }
+  .sparkle.s1 { left: -6px; } .sparkle.s2 { right: -6px; }
+  .sparkle.s3 { left: -6px; } .sparkle.s4 { right: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-brand img, .sparkle { animation: none; }
+}

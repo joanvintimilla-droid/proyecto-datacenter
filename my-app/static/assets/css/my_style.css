@@ -11,64 +11,58 @@ body {
 
 /*Inicio del loader */
 #loader-out {
-  background-color: #e9e4fb;
-  opacity: 0.5;
   position: fixed;
-  width: 100%;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  inset: 0;
   z-index: 100000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(900px 500px at 12% 0%, #efe8ff 0%, rgba(239, 232, 255, 0) 60%),
+    radial-gradient(800px 500px at 92% 100%, #dcecff 0%, rgba(220, 236, 255, 0) 60%),
+    #faf8ff;
+  opacity: 1;
+  transition: opacity 0.4s ease;
 }
+#loader-out.hide { opacity: 0; pointer-events: none; }
 
-#loader-container {
-  width: 150px;
-  height: 150px;
-  color: white;
-  margin: 0 auto;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  margin-right: -50%;
-  transform: translate(-50%, -50%);
-  border: 5px solid #e9e4fb;
+#loader-box { text-align: center; padding: 1rem; }
+#loader-box .loader-owl {
+  width: 190px;
+  max-width: 70vw;
+  height: auto;
+  animation: loaderFloat 2.4s ease-in-out infinite;
+  filter: drop-shadow(0 10px 14px rgba(90, 140, 230, 0.25));
+}
+.loader-dots { margin-top: 0.4rem; height: 14px; }
+.loader-dots span {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin: 0 5px;
   border-radius: 50%;
-  -webkit-animation: borderScale 1s infinite ease-in-out;
-  animation: borderScale 1s infinite ease-in-out;
+  background: #b8aee8;
+  animation: dotBounce 1.2s ease-in-out infinite both;
 }
-
+.loader-dots span:nth-child(2) { background: #a9d4f5; animation-delay: 0.16s; }
+.loader-dots span:nth-child(3) { animation-delay: 0.32s; }
 #loading-text {
-  color: #222;
-  font-size: 1.5em;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  margin-right: -50%;
-  transform: translate(-50%, -50%);
+  color: #6c66a0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  margin: 0.7rem 0 0;
 }
-@-webkit-keyframes borderScale {
-  0% {
-    border: 5px solid white;
-  }
-  50% {
-    border: 25px solid #b8aee8;
-  }
-  100% {
-    border: 5px solid white;
-  }
+@keyframes loaderFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8px); }
 }
-
-@keyframes borderScale {
-  0% {
-    border: 5px solid white;
-  }
-  50% {
-    border: 25px solid #b8aee8;
-  }
-  100% {
-    border: 5px solid white;
-  }
+@keyframes dotBounce {
+  0%, 80%, 100% { transform: scale(0.55); opacity: 0.45; }
+  40%           { transform: scale(1);    opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loader-box .loader-owl, .loader-dots span { animation: none; }
 }
 /*Fin del loader*/
 
